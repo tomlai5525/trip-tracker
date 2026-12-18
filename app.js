@@ -1,0 +1,514 @@
+(function () {
+  "use strict";
+  var DATA_URL = "trip.json";
+  var POLL_MS = 2 * 60 * 1000;
+  var CACHE_KEY = "trip-data-cache", CFG_KEY = "trip-gh-config", DRAFT_KEY = "trip-draft-v1", TIPKEY = "trip-tip-hidden";
+  var LABEL = { booked: "已book", planned: "已計劃", tbd: "未定" };
+  var WD = ["日", "一", "二", "三", "四", "五", "六"];
+
+  var data = null, draft = null, editing = false, filter = "all";
+  var saving = false, barMsg = "", offline = false, justUpdated = false;
+  var heroBox = null, lastToday = "", installEvt = null;
+
+  /* ---------- helpers ---------- */
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function cur() { return draft || data; }
+  function cfg() { try { return JSON.parse(lsGet(CFG_KEY) || "null"); } catch (e) { return null; } }
+  function canEdit() { return !!(cfg() && cfg().token) || location.hash === "#edit"; }
+
+  function el(tag, attrs) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === "class") e.className = v;
+      else if (k.indexOf("on") === 0) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? "" : v);
+    }
+    for (var i = 2; i < arguments.length; i++) add(e, arguments[i]);
+    return e;
+  }
+  function add(e, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(e, x); }); return; }
+    e.append(c instanceof Node ? c : String(c));
+  }
+
+  function jstToday() {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  }
+  function md(iso) { var p = iso.split("-"); return (+p[1]) + "月" + (+p[2]) + "日"; }
+  function dow(iso) { var p = iso.split("-"); return WD[new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()]; }
+  function dayDiff(a, b) {
+    var pa = a.split("-"), pb = b.split("-");
+    return Math.round((Date.UTC(+pb[0], +pb[1] - 1, +pb[2]) - Date.UTC(+pa[0], +pa[1] - 1, +pa[2])) / 86400000);
+  }
+  function phase() {
+    var now = Date.now(), t = cur().trip;
+    if (now < Date.parse(t.depart)) return "before";
+    if (now < Date.parse(t["return"])) return "during";
+    return "after";
+  }
+  function valid(d) { return d && d.trip && Array.isArray(d.days) && Array.isArray(d.route); }
+
+  /* ---------- loading & sync ---------- */
+  function load(first) {
+    return fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    }).then(function (d) {
+      if (!valid(d)) throw new Error("bad data");
+      offline = false;
+      var changed = !data || d.updatedAt !== data.updatedAt;
+      if (changed) {
+        if (data && !first) justUpdated = true;
+        data = d; lsSet(CACHE_KEY, JSON.stringify(d));
+        if (draft && draft._base !== d.updatedAt && !hasChanges()) draft = null;
+      }
+      if (changed || first) render();
+    }).catch(function () {
+      offline = true;
+      if (!data) {
+        try { var c = JSON.parse(lsGet(CACHE_KEY) || "null"); if (valid(c)) data = c; } catch (e) {}
+      }
+      if (data) render();
+      else document.getElementById("app").replaceChildren(el("p", { style: "padding:24px" }, "載入唔到行程。檢查下網絡，或者 trip.json 有冇格式錯誤，再重新打開。"));
+    });
+  }
+
+  /* ---------- hero ---------- */
+  function fmtLeft(ms) {
+    var m = Math.max(0, Math.floor(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+    if (d > 0) return "仲有 " + d + " 日 " + h + " 小時";
+    if (h > 0) return "仲有 " + h + " 小時 " + mm + " 分鐘";
+    return "仲有 " + mm + " 分鐘";
+  }
+  function heroContent() {
+    var d = cur(), ph = phase(), today = jstToday();
+    if (ph === "before") {
+      return [el("p", { class: "hero-big" }, fmtLeft(Date.parse(d.trip.depart) - Date.now())),
+        el("p", { class: "hero-sub" }, "就出發：" + d.trip.departText + "。")];
+    }
+    if (ph === "during") {
+      var n = dayDiff(d.trip.startDate, today) + 1;
+      var day = d.days.filter(function (x) { return x.date === today; })[0];
+      var total = dayDiff(d.trip.startDate, d.days[d.days.length - 1].date) + 1;
+      return [el("p", { class: "hero-big" }, "旅程第 " + n + " 日"),
+        el("p", { class: "hero-sub" }, "共 " + total + " 日。" + (day ? "今日：" + day.title : "")),
+        day ? el("button", { class: "hero-jump", type: "button", onclick: function () { jumpTo(today); } }, "睇今日行程") : null];
+    }
+    return [el("p", { class: "hero-big" }, "已經返到香港"), el("p", { class: "hero-sub" }, d.trip.returnText + "。")];
+  }
+  function tickHero() {
+    if (!data) return;
+    if (heroBox) heroBox.replaceChildren.apply(heroBox, heroContent());
+    var t = jstToday();
+    if (lastToday && t !== lastToday) render();
+    lastToday = t;
+  }
+
+  /* ---------- side panel ---------- */
+  function routeIndex(d) {
+    var ph = phase();
+    if (ph === "before") return -1;
+    if (ph === "after") return d.route.length;
+    var t = jstToday(), idx = -1;
+    d.route.forEach(function (s, i) { if (s.date <= t) idx = i; });
+    return idx;
+  }
+  function isStandalone() {
+    return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  }
+  function isIOS() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+  function renderTip() {
+    if (lsGet(TIPKEY) || isStandalone() || canEdit()) return null;
+    var text = installEvt ? "裝落部機，好似 app 咁開，冇網都睇到。"
+      : isIOS() ? "想好似 app 咁開？用 Safari 打開，㩒底部嘅分享掣，再揀「加至主畫面」。"
+      : "想好似 app 咁開？用 Chrome 打開，㩒右上角 ⋮，揀「安裝應用程式」或「加到主畫面」。";
+    var tip = el("div", { class: "tip" },
+      el("p", null, text),
+      installEvt ? el("button", { class: "install", type: "button", onclick: function () {
+        var ev = installEvt; installEvt = null; ev.prompt();
+        ev.userChoice.then(function () { render(); }, function () { render(); });
+      } }, "安裝") : null,
+      el("button", { type: "button", "aria-label": "收埋提示", onclick: function () { lsSet(TIPKEY, "1"); tip.remove(); } }, "×"));
+    return tip;
+  }
+  function renderSide(d) {
+    var head = el("div", { class: "trip-head" },
+      el("p", { class: "trip-name" }, d.trip.title + "，" + md(d.trip.startDate) + "至" + md(d.days[d.days.length - 1].date)),
+      canEdit() ? el("button", { class: "edit-toggle", type: "button", "aria-pressed": editing ? "true" : "false",
+        onclick: function () {
+          if (!cfg() || !cfg().token) { openSetupDialog(); return; }
+          editing = !editing; render();
+        } }, editing ? "完成編輯" : "編輯行程") : null);
+    heroBox = el("div", { class: "hero", "aria-live": "polite" });
+    heroBox.replaceChildren.apply(heroBox, heroContent());
+
+    var upd = new Date(data.updatedAt);
+    var updText = isNaN(upd) ? "" : upd.toLocaleString("zh-HK", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+    var lines = [el("p", { class: "sync-note" }, "最後更新 " + updText + "。有新改動會自動載入。")];
+    if (offline) lines.push(el("p", { class: "status-line warn" }, "而家離線，顯示緊上次儲低嘅版本。"));
+    else if (justUpdated) lines.push(el("p", { class: "status-line" }, "啱啱載入咗最新行程。"));
+
+    var ri = routeIndex(d);
+    var route = el("ol", { class: "route", "aria-label": "路線" }, d.route.map(function (s, i) {
+      var cls = "stn" + (i < ri ? " done" : i === ri ? " current" : "");
+      return el("li", { class: cls, "aria-current": i === ri ? "step" : null },
+        el("span", { class: "stn-dot", "aria-hidden": "true" }),
+        el("span", { class: "stn-label" }, el("span", { class: "stn-name" }, s.name), el("span", { class: "stn-date" }, md(s.date))));
+    }));
+    var today = jstToday();
+    var index = el("ul", { class: "day-index", "aria-label": "跳去日子" }, d.days.map(function (x) {
+      return el("li", null, el("a", { href: "#d-" + x.date, class: x.date === today ? "today" : null,
+        onclick: function (ev) { ev.preventDefault(); jumpTo(x.date); } }, md(x.date)));
+    }));
+    return el("aside", { class: "side" }, head, heroBox, lines, renderTip(), route, index);
+  }
+
+  /* ---------- main ---------- */
+  function counts(d) {
+    var c = { all: 0, booked: 0, planned: 0, tbd: 0 };
+    d.days.forEach(function (x) { x.items.forEach(function (it) { c.all++; c[it.status] = (c[it.status] || 0) + 1; }); });
+    return c;
+  }
+  function renderChips(d) {
+    var c = counts(d);
+    var defs = [["all", "全部"], ["booked", "已book"], ["planned", "已計劃"], ["tbd", "未定"]];
+    return el("div", { class: "chips", role: "group", "aria-label": "按狀態篩選" }, defs.map(function (p) {
+      return el("button", { class: "chip", type: "button", "aria-pressed": filter === p[0] ? "true" : "false",
+        onclick: function () { filter = p[0]; render(); } },
+        p[0] !== "all" ? el("i", { class: p[0], "aria-hidden": "true" }) : null, p[1], el("span", { class: "n" }, c[p[0]] || 0));
+    }));
+  }
+  function renderDay(day, di) {
+    var today = jstToday(), ph = phase();
+    var items = day.items.map(function (it, ii) { return { it: it, ii: ii }; })
+      .filter(function (o) { return filter === "all" || o.it.status === filter; });
+    if (!items.length && !(editing && filter === "all")) return null;
+    var past = (ph === "during" && day.date < today) || ph === "after";
+    return el("section", { class: "day" + (past ? " past" : ""), id: "d-" + day.date, "aria-labelledby": "h-" + day.date },
+      el("div", { class: "day-head" },
+        el("h2", { class: "day-date", id: "h-" + day.date }, md(day.date)),
+        el("span", { class: "day-dow" }, "（" + dow(day.date) + "）"),
+        el("span", { class: "day-title" }, day.title),
+        day.date === today && ph === "during" ? el("span", { class: "today-tag" }, "今日") : null,
+        editing ? el("span", { class: "day-tools" }, el("button", { class: "mini", type: "button", onclick: function () { openDayDialog(di); } }, "改標題")) : null),
+      el("ol", { class: "items" }, items.map(function (o) {
+        var it = o.it, attrs = { class: "item", "data-s": it.status };
+        if (editing) {
+          attrs.tabindex = "0"; attrs.role = "button"; attrs["aria-label"] = "編輯：" + it.title;
+          attrs.onclick = function () { openItemDialog(di, o.ii); };
+          attrs.onkeydown = function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openItemDialog(di, o.ii); } };
+        }
+        return el("li", attrs,
+          el("div", { class: "time" }, it.time),
+          el("div", { class: "rail", "aria-hidden": "true" }, el("span", { class: "mark" })),
+          el("div", { class: "body" },
+            el("h3", null, it.title), el("span", { class: "badge " + it.status }, LABEL[it.status] || it.status),
+            it.note ? el("p", { class: "note" }, it.note) : null));
+      })),
+      editing ? el("button", { class: "add-item", type: "button", onclick: function () { openItemDialog(di, -1); } }, "＋ 加項目") : null);
+  }
+  function renderMain(d) {
+    var days = d.days.map(renderDay).filter(Boolean);
+    return el("main", { class: "main" + (editing ? " editing" : "") }, renderChips(d), editing ? renderScan() : null,
+      days.length ? days : el("p", { class: "empty" }, "呢個狀態暫時冇項目。揀「全部」睇返成個行程。"));
+  }
+
+  /* ---------- drafts & saving to GitHub ---------- */
+  function stripMeta(d) { var c = clone(d); delete c._base; return c; }
+  function hasChanges() { return !!draft && JSON.stringify(stripMeta(draft)) !== JSON.stringify(data); }
+  function ensureDraft() { if (!draft) { draft = clone(data); draft._base = data.updatedAt; } return draft; }
+  function saveDraft() { if (draft) lsSet(DRAFT_KEY, JSON.stringify(draft)); else lsDel(DRAFT_KEY); }
+  function restoreDraft() {
+    try {
+      var d = JSON.parse(lsGet(DRAFT_KEY) || "null");
+      if (d && d._base === data.updatedAt) { draft = d; editing = canEdit(); } else lsDel(DRAFT_KEY);
+    } catch (e) { lsDel(DRAFT_KEY); }
+  }
+  function renderBar() {
+    if (!hasChanges() && !barMsg) return null;
+    return el("div", { class: "bar", role: "region", "aria-label": "儲存改動" },
+      el("p", null, barMsg || (saving ? "儲存緊去 GitHub…" : "有改動未儲存，朋友暫時睇唔到。")),
+      hasChanges() ? el("button", { class: "ghost", type: "button", disabled: saving, onclick: function () { draft = null; barMsg = ""; saveDraft(); render(); } }, "放棄改動") : null,
+      hasChanges() ? el("button", { class: "primary", type: "button", disabled: saving, onclick: save }, saving ? "儲存緊…" : "儲存畀朋友睇") : null);
+  }
+  function b64(str) {
+    var bytes = new TextEncoder().encode(str), bin = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function unb64(s) {
+    var bin = atob(s.replace(/\n/g, "")), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function flash(msg) { barMsg = msg; render(); setTimeout(function () { barMsg = ""; render(); }, 7000); }
+  function save() {
+    var c = cfg();
+    if (!c || !c.token) { openSetupDialog(); return; }
+    var next = stripMeta(draft);
+    next.updatedAt = new Date().toISOString();
+    var api = "https://api.github.com/repos/" + encodeURIComponent(c.owner) + "/" + encodeURIComponent(c.repo) + "/contents/trip.json";
+    var headers = { Authorization: "Bearer " + c.token, Accept: "application/vnd.github+json" };
+    saving = true; barMsg = ""; render();
+    fetch(api + "?ref=" + encodeURIComponent(c.branch || "main"), { headers: headers, cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw { status: r.status }; return r.json(); })
+      .then(function (file) {
+        var remote = null;
+        try { remote = JSON.parse(unb64(file.content)); } catch (e) {}
+        if (remote && remote.updatedAt && remote.updatedAt !== draft._base) throw { status: "stale" };
+        return fetch(api, { method: "PUT", headers: headers, body: JSON.stringify({
+          message: "更新行程 " + new Date().toLocaleString("zh-HK"), branch: c.branch || "main",
+          sha: file.sha, content: b64(JSON.stringify(next, null, 2) + "\n") }) });
+      })
+      .then(function (r) {
+        if (!r.ok) throw { status: r.status };
+        data = next; draft = null; saving = false; saveDraft(); lsSet(CACHE_KEY, JSON.stringify(next));
+        flash("已儲存。GitHub Pages 大約一兩分鐘更新，之後朋友部機會自動載入。");
+      })
+      .catch(function (err) {
+        saving = false;
+        var s = err && err.status;
+        if (s === "stale") flash("GitHub 上面有較新嘅版本。改動仲留喺度，重新打開頁面再試。");
+        else if (s === 401 || s === 403) flash("Token 冇權限或者過咗期。㩒「編輯行程」重新設定。");
+        else if (s === 404) flash("搵唔到 repo 或 trip.json。檢查用戶名、repo 名同分支。");
+        else if (s === 409 || s === 422) flash("GitHub 拒絕咗今次儲存（" + s + "）。等一陣再試。");
+        else flash("儲存唔到，可能冇網絡。改動仲留喺度，可以再試。");
+      });
+  }
+
+  /* ---------- dialogs ---------- */
+  function openDialog(content) {
+    var dlg = el("dialog", null, content);
+    dlg.addEventListener("close", function () { dlg.remove(); });
+    dlg.addEventListener("click", function (ev) { if (ev.target === dlg) dlg.close(); });
+    document.body.append(dlg);
+    dlg.showModal();
+    return dlg;
+  }
+  function guessRepo() {
+    var host = location.hostname, m = host.match(/^([^.]+)\.github\.io$/);
+    var seg = location.pathname.split("/").filter(Boolean)[0] || "";
+    return { owner: m ? m[1] : "", repo: m ? (seg || host) : "" };
+  }
+  function openSetupDialog() {
+    var c = cfg() || guessRepo();
+    var fOwner = el("input", { type: "text", value: c.owner || "", autocapitalize: "off", spellcheck: "false" });
+    var fRepo = el("input", { type: "text", value: c.repo || "", autocapitalize: "off", spellcheck: "false" });
+    var fBranch = el("input", { type: "text", value: c.branch || "main", autocapitalize: "off", spellcheck: "false" });
+    var fToken = el("input", { type: "password", value: "", autocomplete: "off", placeholder: c.token ? "已儲存，留空就照用舊嘅" : "github_pat_…" });
+    var fWorker = el("input", { type: "url", value: c.worker || "", autocapitalize: "off", spellcheck: "false", placeholder: "https://ticket-reader.xxx.workers.dev" });
+    var fSecret = el("input", { type: "password", value: "", autocomplete: "off", placeholder: c.secret ? "已儲存，留空就照用舊嘅" : "同 Cloudflare 嘅 APP_SECRET 一樣" });
+    var dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
+      ev.preventDefault();
+      var token = fToken.value.trim() || (cfg() && cfg().token) || "";
+      if (!fOwner.value.trim() || !fRepo.value.trim() || !token) return;
+      var old = cfg() || {};
+      lsSet(CFG_KEY, JSON.stringify({ owner: fOwner.value.trim(), repo: fRepo.value.trim(), branch: fBranch.value.trim() || "main", token: token,
+        worker: fWorker.value.trim().replace(/\/+$/, ""), secret: fSecret.value.trim() || old.secret || "" }));
+      editing = true; dlg.close(); render();
+    } },
+      el("h2", null, "連接 GitHub"),
+      el("label", { class: "field" }, "GitHub 用戶名", fOwner),
+      el("label", { class: "field" }, "Repo 名", fRepo),
+      el("label", { class: "field" }, "分支", fBranch),
+      el("label", { class: "field" }, "Fine-grained token", fToken,
+        el("small", null, "只揀呢個 repo，權限 Contents 設做 Read and write。Token 只會儲喺呢部機。")),
+      el("label", { class: "field" }, "讀車飛 Worker 網址（可以留空）", fWorker),
+      el("label", { class: "field" }, "Worker 密碼", fSecret,
+        el("small", null, "要同你喺 Cloudflare 設定嘅 APP_SECRET 一模一樣。")),
+      el("div", { class: "dlg-actions" },
+        cfg() ? el("button", { class: "btn danger", type: "button", onclick: function () { lsDel(CFG_KEY); editing = false; dlg.close(); render(); } }, "移除 token") : null,
+        el("span", { class: "spacer" }),
+        el("button", { class: "btn", type: "button", onclick: function () { dlg.close(); } }, "取消"),
+        el("button", { class: "btn primary", type: "submit" }, "儲存"))));
+  }
+  function openItemDialog(di, ii) {
+    var day = cur().days[di], it = ii >= 0 ? day.items[ii] : { time: "", title: "", status: "planned", note: "" };
+    var fTime = el("input", { type: "text", value: it.time, placeholder: "例如 10:40、朝早" });
+    var fTitle = el("input", { type: "text", value: it.title, required: true });
+    var fNote = el("textarea", null); fNote.value = it.note || "";
+    var seg = el("div", { class: "seg", role: "radiogroup", "aria-label": "狀態" }, ["booked", "planned", "tbd"].map(function (s) {
+      return el("label", null, el("input", { type: "radio", name: "st", value: s, checked: it.status === s }), LABEL[s]);
+    }));
+    var del = null, dlg;
+    if (ii >= 0) {
+      del = el("button", { class: "btn danger", type: "button", onclick: function () {
+        if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "確定刪除"; return; }
+        ensureDraft().days[di].items.splice(ii, 1); saveDraft(); dlg.close(); render();
+      } }, "刪除");
+    }
+    dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
+      ev.preventDefault();
+      var title = fTitle.value.trim();
+      if (!title) { fTitle.focus(); return; }
+      var st = (seg.querySelector("input:checked") || {}).value || "planned";
+      var obj = { id: it.id || ("i" + Date.now().toString(36)), time: fTime.value.trim(), title: title, status: st, note: fNote.value.trim() };
+      var dd = ensureDraft().days[di];
+      if (ii >= 0) dd.items[ii] = obj; else dd.items.push(obj);
+      saveDraft(); dlg.close(); render();
+    } },
+      el("h2", null, (ii >= 0 ? "改項目" : "加項目") + "，" + md(day.date)),
+      el("label", { class: "field" }, "時間", fTime),
+      el("label", { class: "field" }, "項目", fTitle),
+      el("div", { class: "field" }, "狀態", seg),
+      el("label", { class: "field" }, "備註", fNote),
+      el("div", { class: "dlg-actions" }, del, el("span", { class: "spacer" }),
+        el("button", { class: "btn", type: "button", onclick: function () { dlg.close(); } }, "取消"),
+        el("button", { class: "btn primary", type: "submit" }, "儲存"))));
+  }
+  function openDayDialog(di) {
+    var day = cur().days[di], f = el("input", { type: "text", value: day.title });
+    var dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
+      ev.preventDefault(); ensureDraft().days[di].title = f.value.trim() || "未定"; saveDraft(); dlg.close(); render();
+    } },
+      el("h2", null, md(day.date) + " 嘅標題"),
+      el("label", { class: "field" }, "標題", f),
+      el("div", { class: "dlg-actions" }, el("span", { class: "spacer" }),
+        el("button", { class: "btn", type: "button", onclick: function () { dlg.close(); } }, "取消"),
+        el("button", { class: "btn primary", type: "submit" }, "儲存"))));
+  }
+
+  /* ---------- ticket reading ---------- */
+  function renderScan() {
+    var cam = el("input", { type: "file", accept: "image/*", capture: "environment", hidden: true, onchange: onPick });
+    var lib = el("input", { type: "file", accept: "image/*", hidden: true, onchange: onPick });
+    return el("div", { class: "scan" },
+      el("button", { class: "scan-btn", type: "button", onclick: function () { if (readyToScan()) cam.click(); } }, "影車飛"),
+      el("button", { class: "scan-btn ghost", type: "button", onclick: function () { if (readyToScan()) lib.click(); } }, "由相簿揀"),
+      el("p", { class: "scan-hint" }, "影完會自動讀出日期、車次同座位，你核對完先加入。"), cam, lib);
+  }
+  function readyToScan() {
+    var c = cfg();
+    if (!c || !c.worker || !c.secret) { openSetupDialog(); return false; }
+    return true;
+  }
+  function onPick(ev) {
+    var f = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (f) readTicket(f);
+  }
+  function shrink(file) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var max = 1600, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        w = Math.round(w * k); h = Math.round(h * k);
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        res(c.toDataURL("image/jpeg", 0.85).split(",")[1]);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("img")); };
+      img.src = url;
+    });
+  }
+  function readTicket(file) {
+    var c = cfg(), ctl = new AbortController(), wait;
+    wait = openDialog(el("div", { class: "dlg" },
+      el("h2", null, "讀緊車飛…"),
+      el("p", { class: "note" }, "通常要幾秒到十幾秒。"),
+      el("div", { class: "dlg-actions" }, el("span", { class: "spacer" }),
+        el("button", { class: "btn", type: "button", onclick: function () { ctl.abort(); wait.close(); } }, "取消"))));
+    var d = cur();
+    shrink(file).then(function (b64img) {
+      return fetch(c.worker, { method: "POST", signal: ctl.signal,
+        headers: { "Content-Type": "application/json", "X-App-Key": c.secret },
+        body: JSON.stringify({ image: b64img, mediaType: "image/jpeg",
+          days: d.days.map(function (x) { return { date: x.date, title: x.title }; }) }) });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { status: r.status, body: j }; return j; });
+    }).then(function (j) {
+      wait.close();
+      var t = j.ticket || {};
+      if (t.is_ticket === false) { flash("睇唔出呢張相係車飛。影清楚啲、成張飛入晒鏡再試。"); return; }
+      openTicketDialog(t);
+    }).catch(function (err) {
+      if (ctl.signal.aborted) return;
+      wait.close();
+      var s = err && err.status;
+      if (s === 401) flash("Worker 密碼唔啱。㩒「編輯行程」再檢查設定。");
+      else if (s === 403) flash("Worker 唔接受呢個網站。檢查 Cloudflare 嘅 ALLOWED_ORIGIN。");
+      else if (s === 422) flash("讀唔到車飛資料。影清楚啲再試，或者手動加項目。");
+      else if (s === 502) flash("AI 暫時讀唔到（" + ((err.body && err.body.status) || "") + "）。檢查 Worker 嘅 AI binding，或者等陣再試。");
+      else if (err && err.message === "img") flash(/hei[cf]/i.test((file.type || "") + " " + (file.name || ""))
+        ? "呢部機嘅瀏覽器開唔到 HEIC／HEIF 相。㩒「影車飛」直接影，或者喺相機設定關咗「高效率相片」。"
+        : "開唔到呢張相。試下用「影車飛」直接影。");
+      else flash("連唔到 Worker，可能冇網絡或者網址唔啱。");
+    });
+  }
+  function hhmm(s) { var m = /(\d{1,2}):(\d{2})/.exec(s || ""); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  function openTicketDialog(t) {
+    var d = cur();
+    var dates = d.days.map(function (x) { return x.date; });
+    var guess = dates.indexOf(t.date) >= 0 ? t.date : (dates.indexOf(jstToday()) >= 0 ? jstToday() : dates[0]);
+    var fDate = el("select", null, d.days.map(function (x) {
+      return el("option", { value: x.date, selected: x.date === guess }, md(x.date) + "（" + dow(x.date) + "）" + x.title);
+    }));
+    var time = [t.depart_time, t.arrive_time].filter(Boolean).join("–");
+    var fTime = el("input", { type: "text", value: time });
+    var fTitle = el("input", { type: "text", value: t.title || [t.from, t.to].filter(Boolean).join(" → ") || "車飛" });
+    var bits = [t.train, [t.car, t.seat].filter(Boolean).join(" "), t.price].filter(Boolean).join("，");
+    var fNote = el("textarea", null); fNote.value = t.note || (bits ? bits + "。" : "");
+    var warns = Array.isArray(t.warnings) ? t.warnings.filter(Boolean) : [];
+    if (t.date && dates.indexOf(t.date) < 0) warns.unshift("車飛上嘅日期（" + t.date + "）唔喺行程入面，請揀返啱嘅日子。");
+    var dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
+      ev.preventDefault();
+      var title = fTitle.value.trim();
+      if (!title) { fTitle.focus(); return; }
+      var obj = { id: "i" + Date.now().toString(36), time: fTime.value.trim(), title: title, status: "booked", note: fNote.value.trim() };
+      var dd = ensureDraft(), di = dates.indexOf(fDate.value), items = dd.days[di].items, tm = hhmm(obj.time), at = items.length;
+      if (tm != null) for (var i = 0; i < items.length; i++) { var x = hhmm(items[i].time); if (x != null && x > tm) { at = i; break; } }
+      items.splice(at, 0, obj);
+      saveDraft(); dlg.close(); render(); save();
+      setTimeout(function () { jumpTo(fDate.value); }, 50);
+    } },
+      el("h2", null, "核對車飛資料"),
+      warns.length ? el("ul", { class: "warns" }, warns.map(function (w) { return el("li", null, w); })) : null,
+      el("label", { class: "field" }, "日子", fDate),
+      el("label", { class: "field" }, "時間", fTime),
+      el("label", { class: "field" }, "項目", fTitle),
+      el("label", { class: "field" }, "備註", fNote),
+      el("div", { class: "dlg-actions" }, el("span", { class: "spacer" }),
+        el("button", { class: "btn", type: "button", onclick: function () { dlg.close(); } }, "取消"),
+        el("button", { class: "btn primary", type: "submit" }, "加入並儲存"))));
+  }
+
+  /* ---------- render ---------- */
+  function jumpTo(date) {
+    var t = document.getElementById("d-" + date);
+    if (t) t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  }
+  function render() {
+    if (!data) return;
+    var d = cur(), app = document.getElementById("app");
+    app.replaceChildren(el("div", { class: "shell" }, renderSide(d), renderMain(d)));
+    var bar = renderBar(); if (bar) app.append(bar);
+  }
+
+  /* ---------- start ---------- */
+  try { var cached = JSON.parse(lsGet(CACHE_KEY) || "null"); if (valid(cached)) { data = cached; } } catch (e) {}
+  if (data) { restoreDraft(); render(); }
+  load(true).then(function () {
+    if (!draft && data) restoreDraft(), render();
+    lastToday = jstToday();
+    if (data && phase() === "during") setTimeout(function () { jumpTo(jstToday()); }, 60);
+  });
+  setInterval(function () { if (!document.hidden) load(false); }, POLL_MS);
+  setInterval(tickHero, 30000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { load(false); tickHero(); } });
+  window.addEventListener("online", function () { load(false); });
+  window.addEventListener("hashchange", function () { if (location.hash === "#edit") render(); });
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; render(); });
+  window.addEventListener("appinstalled", function () { installEvt = null; render(); });
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  }
+})();
