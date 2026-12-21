@@ -176,3 +176,31 @@ dialog::backdrop{background:rgba(10,16,26,.5)}
 .scan-btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .scan-hint{flex-basis:100%;margin:2px 0 0;font-size:.82rem;color:var(--muted)}
 .warns{margin:0 0 14px;padding:10px 12px 10px 28px;border-radius:10px;background:color-mix(in srgb,var(--tbd) 10%,transparent);color:var(--tbd);font-size:.88rem}
+[hidden]{display:none !important}
+.money{font-variant-numeric:tabular-nums}
+.spend{margin:16px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.spend p{margin:0}
+.spend-label{font-size:.85rem;color:var(--muted)}
+.spend-big{font-family:var(--display);font-size:2rem;font-weight:700;line-height:1.2;margin-top:2px !important;overflow-wrap:anywhere}
+.spend-sub{font-size:.85rem;color:var(--muted);margin-top:2px !important}
+.spend-rule{border-top:1px dashed var(--line);margin:10px 0}
+.spend-detail{font-size:.82rem;color:var(--ink);line-height:1.6}
+.spend-rate{font-size:.75rem;color:var(--muted);margin-top:6px !important}
+.spend-filter{margin-top:10px;border:0;background:none;padding:0;color:var(--rail);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:.85rem}
+.cost{margin:4px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:.88rem}
+.cost-amt{font-weight:700}
+.cost-label{color:var(--muted);font-size:.8rem}
+.cost-inc{color:var(--muted);font-size:.82rem}
+.stamp{display:inline-block;border:1.5px solid var(--sun);color:var(--sun);border-radius:4px;padding:0 6px;font-size:.72rem;font-weight:700;line-height:1.5;transform:rotate(-6deg)}
+.unpaid{display:inline-block;border:1px dashed var(--muted);color:var(--muted);border-radius:4px;padding:0 6px;font-size:.72rem;font-weight:700;line-height:1.5}
+.cost-row{display:flex;gap:8px;margin-top:8px;align-items:stretch}
+.cost-row .seg{margin-top:0;flex:0 0 auto}
+.cost-row .seg label{padding:7px 10px}
+.cost-row input{margin-top:0 !important;flex:1;min-width:0}
+.check{display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--ink);font-size:.9rem}
+.check input{width:18px;height:18px;margin:0}
+.field .seg + div .seg,.field > div > .seg{margin-top:8px}
+.field-err{margin:6px 0 0;color:var(--tbd);font-size:.82rem}
+.field-err:empty{display:none}
+.owner-link{margin:48px 0 0;text-align:center}
+.owner-link button{border:0;background:none;color:var(--muted);font-size:.78rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px}

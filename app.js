@@ -9,6 +9,49 @@
   var data = null, draft = null, editing = false, filter = "all";
   var saving = false, barMsg = "", offline = false, justUpdated = false;
   var heroBox = null, lastToday = "", installEvt = null;
+  var FX_KEY = "trip-fx-cache", FX_URL = "https://api.frankfurter.dev/v1/latest?base=JPY&symbols=HKD";
+  var fx = null;
+  try { fx = JSON.parse(localStorage.getItem(FX_KEY) || "null"); } catch (e) { fx = null; }
+
+  /* ---------- money ---------- */
+  function toCents(a) { return Math.round(Number(a) * 100); }
+  function fmtMoney(amount, cur) {
+    if (cur === "JPY") return "¥" + Math.round(amount).toLocaleString("en-HK");
+    var v = Math.round(amount * 100) / 100;
+    return "HK$" + (Number.isInteger(v) ? v.toLocaleString("en-HK")
+      : v.toLocaleString("en-HK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  }
+  function hasAmount(c) { return !!c && c.amount != null && !c.includedIn; }
+  function isUnpaid(c) { return !!c && !c.includedIn && !c.paid; }
+  function loadFx() {
+    if (fx && Date.now() - (fx.fetchedAt || 0) < 6 * 3600 * 1000) return;
+    fetch(FX_URL, { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (j) {
+        var rate = j && j.rates && j.rates.HKD;
+        if (!(rate > 0)) return;
+        fx = { rate: rate, date: j.date || null, fetchedAt: Date.now() };
+        try { localStorage.setItem(FX_KEY, JSON.stringify(fx)); } catch (e) {}
+        render();
+      }).catch(function () {});
+  }
+  function spending(d) {
+    var hkdPaid = 0, hkdUnpaid = 0, jpyPaid = 0, jpyUnpaid = 0, unknown = 0;
+    d.days.forEach(function (x) { x.items.forEach(function (it) {
+      var c = it.cost;
+      if (!c || c.includedIn) return;
+      if (c.amount == null) { if (!c.paid) unknown++; return; }
+      if (c.currency === "JPY") { if (c.paid) jpyPaid += c.amount; else jpyUnpaid += c.amount; }
+      else { if (c.paid) hkdPaid += toCents(c.amount); else hkdUnpaid += toCents(c.amount); }
+    }); });
+    var conv = null;
+    if (fx && fx.rate) {
+      var jp = Math.round(jpyPaid * fx.rate * 100), ju = Math.round(jpyUnpaid * fx.rate * 100);
+      conv = { paid: hkdPaid + jp, unpaid: hkdUnpaid + ju };
+      conv.total = conv.paid + conv.unpaid;
+    }
+    return { hkdPaid: hkdPaid, hkdUnpaid: hkdUnpaid, jpyPaid: jpyPaid, jpyUnpaid: jpyUnpaid, unknown: unknown, conv: conv,
+      any: hkdPaid + hkdUnpaid + jpyPaid + jpyUnpaid > 0 || unknown > 0 };
+  }
 
   /* ---------- helpers ---------- */
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -168,28 +211,75 @@
       return el("li", null, el("a", { href: "#d-" + x.date, class: x.date === today ? "today" : null,
         onclick: function (ev) { ev.preventDefault(); jumpTo(x.date); } }, md(x.date)));
     }));
-    return el("aside", { class: "side" }, head, heroBox, lines, renderTip(), route, index);
+    return el("aside", { class: "side" }, head, heroBox, lines, renderTip(), renderSpend(d), route, index);
+  }
+
+  function renderSpend(d) {
+    var s = spending(d);
+    if (!s.any) return null;
+    var big, sub = [];
+    if (s.conv) {
+      big = fmtMoney(s.conv.unpaid / 100, "HKD");
+      sub.push("已俾 " + fmtMoney(s.conv.paid / 100, "HKD") + "，總數 " + fmtMoney(s.conv.total / 100, "HKD"));
+    } else {
+      var parts = [];
+      if (s.jpyUnpaid) parts.push(fmtMoney(s.jpyUnpaid, "JPY"));
+      if (s.hkdUnpaid) parts.push(fmtMoney(s.hkdUnpaid / 100, "HKD"));
+      big = parts.join(" ＋ ") || "HK$0";
+    }
+    var detail = [];
+    function line(label, unpaid, paid) {
+      if (!unpaid && !paid) return;
+      if (!unpaid) detail.push(label + "：全部已俾 " + paid);
+      else if (!paid) detail.push(label + "：未俾 " + unpaid);
+      else detail.push(label + "：未俾 " + unpaid + "，已俾 " + paid);
+    }
+    line("日圓", s.jpyUnpaid && fmtMoney(s.jpyUnpaid, "JPY"), s.jpyPaid && fmtMoney(s.jpyPaid, "JPY"));
+    line("港幣", s.hkdUnpaid && fmtMoney(s.hkdUnpaid / 100, "HKD"), s.hkdPaid && fmtMoney(s.hkdPaid / 100, "HKD"));
+    var rateLine = s.conv
+      ? "按 100 日圓 = HK$" + (fx.rate * 100).toFixed(2) + " 計" + (fx.date ? "（" + md(fx.date) + " 參考匯率）" : "")
+      : "攞唔到匯率，日圓同港幣分開計。";
+    return el("section", { class: "spend", "aria-label": "支出" },
+      el("p", { class: "spend-label" }, "仲要俾"),
+      el("p", { class: "spend-big money" }, big),
+      sub.map(function (t) { return el("p", { class: "spend-sub money" }, t); }),
+      el("div", { class: "spend-rule", "aria-hidden": "true" }),
+      detail.map(function (t) { return el("p", { class: "spend-detail money" }, t); }),
+      s.unknown ? el("p", { class: "spend-detail" }, "另有 " + s.unknown + " 項金額未知，未計入。") : null,
+      el("p", { class: "spend-rate" }, rateLine),
+      el("button", { class: "spend-filter", type: "button", onclick: function () { filter = "unpaid"; render(); jumpFirstUnpaid(); } }, "睇未俾嘅項目"));
+  }
+  function jumpFirstUnpaid() {
+    setTimeout(function () { var m = document.querySelector(".main .day"); if (m) m.scrollIntoView({ block: "start" }); }, 30);
+  }
+  function renderCost(c) {
+    if (!c) return null;
+    if (c.includedIn) return el("p", { class: "cost" }, el("span", { class: "cost-inc" }, "費用已計喺" + c.includedIn));
+    return el("p", { class: "cost" },
+      el("span", { class: "money cost-amt" }, c.amount == null ? "金額未知" : (c.approx ? "約 " : "") + fmtMoney(c.amount, c.currency)),
+      c.label ? el("span", { class: "cost-label" }, c.label) : null,
+      el("span", { class: c.paid ? "stamp" : "unpaid" }, c.paid ? "已俾" : "未俾"));
   }
 
   /* ---------- main ---------- */
   function counts(d) {
-    var c = { all: 0, booked: 0, planned: 0, tbd: 0 };
-    d.days.forEach(function (x) { x.items.forEach(function (it) { c.all++; c[it.status] = (c[it.status] || 0) + 1; }); });
+    var c = { all: 0, booked: 0, planned: 0, tbd: 0, unpaid: 0 };
+    d.days.forEach(function (x) { x.items.forEach(function (it) { c.all++; c[it.status] = (c[it.status] || 0) + 1; if (isUnpaid(it.cost)) c.unpaid++; }); });
     return c;
   }
   function renderChips(d) {
     var c = counts(d);
-    var defs = [["all", "全部"], ["booked", "已book"], ["planned", "已計劃"], ["tbd", "未定"]];
+    var defs = [["all", "全部"], ["booked", "已book"], ["planned", "已計劃"], ["tbd", "未定"], ["unpaid", "未俾錢"]];
     return el("div", { class: "chips", role: "group", "aria-label": "按狀態篩選" }, defs.map(function (p) {
       return el("button", { class: "chip", type: "button", "aria-pressed": filter === p[0] ? "true" : "false",
         onclick: function () { filter = p[0]; render(); } },
-        p[0] !== "all" ? el("i", { class: p[0], "aria-hidden": "true" }) : null, p[1], el("span", { class: "n" }, c[p[0]] || 0));
+        p[0] !== "all" && p[0] !== "unpaid" ? el("i", { class: p[0], "aria-hidden": "true" }) : null, p[1], el("span", { class: "n" }, c[p[0]] || 0));
     }));
   }
   function renderDay(day, di) {
     var today = jstToday(), ph = phase();
     var items = day.items.map(function (it, ii) { return { it: it, ii: ii }; })
-      .filter(function (o) { return filter === "all" || o.it.status === filter; });
+      .filter(function (o) { return filter === "all" || (filter === "unpaid" ? isUnpaid(o.it.cost) : o.it.status === filter); });
     if (!items.length && !(editing && filter === "all")) return null;
     var past = (ph === "during" && day.date < today) || ph === "after";
     return el("section", { class: "day" + (past ? " past" : ""), id: "d-" + day.date, "aria-labelledby": "h-" + day.date },
@@ -211,6 +301,7 @@
           el("div", { class: "rail", "aria-hidden": "true" }, el("span", { class: "mark" })),
           el("div", { class: "body" },
             el("h3", null, it.title), el("span", { class: "badge " + it.status }, LABEL[it.status] || it.status),
+            renderCost(it.cost),
             it.note ? el("p", { class: "note" }, it.note) : null));
       })),
       editing ? el("button", { class: "add-item", type: "button", onclick: function () { openItemDialog(di, -1); } }, "＋ 加項目") : null);
@@ -218,7 +309,9 @@
   function renderMain(d) {
     var days = d.days.map(renderDay).filter(Boolean);
     return el("main", { class: "main" + (editing ? " editing" : "") }, renderChips(d), editing ? renderScan() : null,
-      days.length ? days : el("p", { class: "empty" }, "呢個狀態暫時冇項目。揀「全部」睇返成個行程。"));
+      days.length ? days : el("p", { class: "empty" }, "呢個狀態暫時冇項目。揀「全部」睇返成個行程。"),
+      canEdit() ? null : el("p", { class: "owner-link" },
+        el("button", { type: "button", onclick: openSetupDialog }, "行程主人登入")));
   }
 
   /* ---------- drafts & saving to GitHub ---------- */
@@ -345,12 +438,16 @@
         ensureDraft().days[di].items.splice(ii, 1); saveDraft(); dlg.close(); render();
       } }, "刪除");
     }
+    var cost = costEditor(it.cost);
     dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
       ev.preventDefault();
       var title = fTitle.value.trim();
       if (!title) { fTitle.focus(); return; }
       var st = (seg.querySelector("input:checked") || {}).value || "planned";
+      var c = cost.read();
+      if (c === false) return;
       var obj = { id: it.id || ("i" + Date.now().toString(36)), time: fTime.value.trim(), title: title, status: st, note: fNote.value.trim() };
+      if (c) obj.cost = c;
       var dd = ensureDraft().days[di];
       if (ii >= 0) dd.items[ii] = obj; else dd.items.push(obj);
       saveDraft(); dlg.close(); render();
@@ -359,10 +456,66 @@
       el("label", { class: "field" }, "時間", fTime),
       el("label", { class: "field" }, "項目", fTitle),
       el("div", { class: "field" }, "狀態", seg),
+      cost.node,
       el("label", { class: "field" }, "備註", fNote),
       el("div", { class: "dlg-actions" }, del, el("span", { class: "spacer" }),
         el("button", { class: "btn", type: "button", onclick: function () { dlg.close(); } }, "取消"),
         el("button", { class: "btn primary", type: "submit" }, "儲存"))));
+  }
+  function segGroup(name, opts, value, onchange) {
+    return el("div", { class: "seg", role: "radiogroup" }, opts.map(function (o) {
+      return el("label", null, el("input", { type: "radio", name: name, value: o[0], checked: value === o[0], onchange: onchange }), o[1]);
+    }));
+  }
+  function segVal(g) { var i = g.querySelector("input:checked"); return i ? i.value : null; }
+  function costEditor(orig) {
+    orig = orig || null;
+    var mode = !orig ? "none" : orig.includedIn ? "inc" : orig.amount == null ? "unknown" : "amount";
+    var opts = [["none", "冇"], ["amount", "有金額"], ["unknown", "未知"]];
+    if (orig && orig.includedIn) opts.push(["inc", "已計喺別項"]);
+    var fAmt = el("input", { type: "text", inputmode: "decimal", value: orig && orig.amount != null ? String(orig.amount) : "", placeholder: "例如 3600" });
+    var gCur = segGroup("cur", [["JPY", "日圓"], ["HKD", "港幣"]], (orig && orig.currency) || "JPY");
+    var gPaid = segGroup("paid", [["no", "未俾"], ["yes", "已俾"]], orig && orig.paid ? "yes" : "no");
+    var fApprox = el("input", { type: "checkbox", checked: !!(orig && orig.approx) });
+    var err = el("p", { class: "field-err", role: "alert" });
+    var amtBox = el("div", { class: "cost-row" }, gCur, fAmt);
+    var approxBox = el("label", { class: "check" }, fApprox, "大約數");
+    var paidBox = el("div", null, gPaid);
+    var incNote = el("small", null, orig && orig.includedIn ? "費用已計喺" + orig.includedIn : "");
+    var gMode = segGroup("cmode", opts, mode, sync);
+    function sync() {
+      var m = segVal(gMode);
+      amtBox.hidden = approxBox.hidden = m !== "amount";
+      paidBox.hidden = m !== "amount" && m !== "unknown";
+      incNote.hidden = m !== "inc";
+    }
+    sync();
+    return {
+      node: el("div", { class: "field" }, "費用", gMode, amtBox, approxBox, paidBox, incNote, err),
+      read: function () {
+        var m = segVal(gMode);
+        if (m === "none") return null;
+        if (m === "inc") return { includedIn: orig.includedIn };
+        var c = { amount: null, currency: segVal(gCur) || "JPY", paid: segVal(gPaid) === "yes" };
+        if (orig && orig.label) c.label = orig.label;
+        if (m === "amount") {
+          var v = Number(String(fAmt.value).replace(/[,¥￥$HK\s]/g, ""));
+          if (!(v > 0)) { err.textContent = "金額要係大過 0 嘅數字。"; fAmt.focus(); return false; }
+          c.amount = c.currency === "JPY" ? Math.round(v) : Math.round(v * 100) / 100;
+          if (fApprox.checked) c.approx = true;
+        }
+        return c;
+      }
+    };
+  }
+  function parsePrice(text) {
+    if (!text) return null;
+    var m = /([\d][\d,]*(?:\.\d+)?)/.exec(String(text));
+    if (!m) return null;
+    var v = Number(m[1].replace(/,/g, ""));
+    if (!(v > 0)) return null;
+    var cur = /HK|港/.test(text) ? "HKD" : "JPY";
+    return { amount: cur === "JPY" ? Math.round(v) : v, currency: cur, paid: true };
   }
   function openDayDialog(di) {
     var day = cur().days[di], f = el("input", { type: "text", value: day.title });
@@ -457,13 +610,17 @@
     var fTitle = el("input", { type: "text", value: t.title || [t.from, t.to].filter(Boolean).join(" → ") || "車飛" });
     var bits = [t.train, [t.car, t.seat].filter(Boolean).join(" "), t.price].filter(Boolean).join("，");
     var fNote = el("textarea", null); fNote.value = t.note || (bits ? bits + "。" : "");
+    var tcost = costEditor(parsePrice(t.price));
     var warns = Array.isArray(t.warnings) ? t.warnings.filter(Boolean) : [];
     if (t.date && dates.indexOf(t.date) < 0) warns.unshift("車飛上嘅日期（" + t.date + "）唔喺行程入面，請揀返啱嘅日子。");
     var dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
       ev.preventDefault();
       var title = fTitle.value.trim();
       if (!title) { fTitle.focus(); return; }
+      var tc = tcost.read();
+      if (tc === false) return;
       var obj = { id: "i" + Date.now().toString(36), time: fTime.value.trim(), title: title, status: "booked", note: fNote.value.trim() };
+      if (tc) obj.cost = tc;
       var dd = ensureDraft(), di = dates.indexOf(fDate.value), items = dd.days[di].items, tm = hhmm(obj.time), at = items.length;
       if (tm != null) for (var i = 0; i < items.length; i++) { var x = hhmm(items[i].time); if (x != null && x > tm) { at = i; break; } }
       items.splice(at, 0, obj);
@@ -475,6 +632,7 @@
       el("label", { class: "field" }, "日子", fDate),
       el("label", { class: "field" }, "時間", fTime),
       el("label", { class: "field" }, "項目", fTitle),
+      tcost.node,
       el("label", { class: "field" }, "備註", fNote),
       el("div", { class: "dlg-actions" }, el("span", { class: "spacer" }),
         el("button", { class: "btn", type: "button", onclick: function () { dlg.close(); } }, "取消"),
@@ -503,6 +661,8 @@
   });
   setInterval(function () { if (!document.hidden) load(false); }, POLL_MS);
   setInterval(tickHero, 30000);
+  loadFx();
+  setInterval(function () { if (!document.hidden) loadFx(); }, 30 * 60 * 1000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { load(false); tickHero(); } });
   window.addEventListener("online", function () { load(false); });
   window.addEventListener("hashchange", function () { if (location.hash === "#edit") render(); });

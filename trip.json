@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-18T06:00:00Z",
+  "updatedAt": "2026-12-21T13:00:00Z",
   "route": [
     {
       "name": "大阪",
@@ -78,35 +78,74 @@
           "time": "01:50 HKT",
           "title": "CX566 香港 → 關西",
           "status": "booked",
-          "note": "06:20 JST 落機。"
+          "note": "06:20 JST 落機。",
+          "cost": {
+            "amount": 7273,
+            "currency": "HKD",
+            "paid": true,
+            "label": "機票（來回）"
+          }
         },
         {
           "id": "i4",
           "time": "落機後",
           "title": "Rapi:t 關西機場 → 難波",
           "status": "planned",
-          "note": "票已搞掂，座位未揀。07:58 嗰班較穩陣，08:47 到難波（建議，未確認）。"
+          "note": "票已搞掂，座位未揀。07:58 嗰班較穩陣，08:47 到難波（建議，未確認）。",
+          "cost": {
+            "amount": 1410,
+            "currency": "JPY",
+            "paid": true
+          }
         },
         {
           "id": "i5",
           "time": "全日",
           "title": "大阪 Metro 26 小時 pass",
           "status": "booked",
-          "note": "已搞掂。QR code 入閘，截圖／列印唔得；唔包北大阪急行江坂至箕面萱野段同勝尾寺巴士。"
+          "note": "已搞掂。QR code 入閘，截圖／列印唔得；唔包北大阪急行江坂至箕面萱野段同勝尾寺巴士。",
+          "cost": {
+            "amount": 900,
+            "currency": "JPY",
+            "paid": true
+          }
+        },
+        {
+          "id": "i32",
+          "time": "上午",
+          "title": "寄存行李",
+          "status": "tbd",
+          "note": "喺邊度寄未定。",
+          "cost": {
+            "amount": 800,
+            "currency": "JPY",
+            "paid": false,
+            "approx": true
+          }
         },
         {
           "id": "i6",
           "time": "上午",
           "title": "勝尾寺",
           "status": "planned",
-          "note": "建議路線（未確認）：難波搭御堂筋線直達箕面萱野約36分鐘，江坂之後補 ¥240；轉阪急巴士30號約22分鐘，¥800 單程，只收 IC 卡，來回預先增值 ¥1,600。行李寄存未定。"
+          "note": "建議路線（未確認）：難波搭御堂筋線直達箕面萱野約36分鐘，江坂之後補 ¥240；轉阪急巴士30號約22分鐘，¥800 單程，只收 IC 卡，來回預先增值 ¥1,600。行李寄存未定。",
+          "cost": {
+            "amount": 2580,
+            "currency": "JPY",
+            "paid": false
+          }
         },
         {
           "id": "i7",
           "time": "下午",
           "title": "大阪本町御堂筋佳閣酒店（洲際旗下）",
-          "status": "planned",
-          "note": "淡路町3-2-7。拎28吋喼用本町站升降機路線：月台升降機 → 北南改札 → 北中至北北連絡通路 → 升降機上地面，行約6分鐘，全程唔使搬梯。唔好跟酒店寫嘅本町1號／淀屋橋11號出口。"
+          "status": "booked",
+          "note": "淡路町3-2-7。拎28吋喼用本町站升降機路線：月台升降機 → 北南改札 → 北中至北北連絡通路 → 升降機上地面，行約6分鐘，全程唔使搬梯。唔好跟酒店寫嘅本町1號／淀屋橋11號出口。",
+          "cost": {
+            "amount": 3430.86,
+            "currency": "HKD",
+            "paid": true
+          }
         },
         {
           "id": "i8",
@@ -129,18 +168,40 @@
           "note": "11:00 茶博物館。茶づな近京阪宇治站，行約4分鐘；大行李留大阪酒店定帶細袋未定。"
         },
         {
+          "id": "i33",
+          "time": "到宇治後",
+          "title": "寄存行李",
+          "status": "tbd",
+          "note": "宇治站儲物櫃未揀。",
+          "cost": {
+            "amount": null,
+            "currency": "JPY",
+            "paid": false
+          }
+        },
+        {
           "id": "i10",
           "time": "11:00–12:30",
           "title": "宇治茶博物館／抹茶",
           "status": "booked",
-          "note": "已預約。"
+          "note": "已預約。",
+          "cost": {
+            "amount": 178,
+            "currency": "HKD",
+            "paid": true
+          }
         },
         {
           "id": "i11",
           "time": "15:00–15:30",
           "title": "Nintendo Museum 入場",
           "status": "booked",
-          "note": "成人票 ¥3,300"
+          "note": "成人票 ¥3,300",
+          "cost": {
+            "amount": 3300,
+            "currency": "JPY",
+            "paid": true
+          }
         },
         {
           "id": "i12",
@@ -154,14 +215,24 @@
           "time": "20:56–21:42",
           "title": "Kodama 862 京都 → 名古屋",
           "status": "booked",
-          "note": "已book，¥4,700。食埋飯先走。"
+          "note": "已book，¥4,700。食埋飯先走。",
+          "cost": {
+            "amount": 4700,
+            "currency": "JPY",
+            "paid": true
+          }
         },
         {
           "id": "i14",
           "time": "夜晚",
           "title": "名古屋酒店：安心旅館 榮站前店",
-          "status": "planned",
-          "note": "未確認係咪已book。去名鐵巴士中心約15–20分鐘（榮站搭東山線去名古屋）。"
+          "status": "booked",
+          "note": "已book。去名鐵巴士中心約15–20分鐘（榮站搭東山線去名古屋）。",
+          "cost": {
+            "amount": 995.32,
+            "currency": "HKD",
+            "paid": true
+          }
         }
       ]
     },
@@ -174,7 +245,12 @@
           "time": "07:50 出發",
           "title": "白川鄉與高山老街一日遊（Klook）",
           "status": "booked",
-          "note": "已book。唔使再另外book名古屋去白川鄉巴士。"
+          "note": "已book。唔使再另外book名古屋去白川鄉巴士。",
+          "cost": {
+            "amount": 521.1,
+            "currency": "HKD",
+            "paid": true
+          }
         }
       ]
     },
@@ -187,28 +263,47 @@
           "time": "07:00–09:50",
           "title": "名古屋 → 高山巴士（WILLER）",
           "status": "booked",
-          "note": "已book已付 ¥3,600。名鐵巴士中心3樓7號月台，早10分鐘到。酒店約06:30出門。"
+          "note": "已book已付 ¥3,600。名鐵巴士中心3樓7號月台，早10分鐘到。酒店約06:30出門。",
+          "cost": {
+            "amount": 3600,
+            "currency": "JPY",
+            "paid": true
+          }
         },
         {
           "id": "i17",
           "time": "10:40",
           "title": "高山 → 新穗高巴士",
           "status": "planned",
-          "note": "約1小時45分，¥2,200 單程，唔使預約，5號月台排隊上車。奧飛驒 pass ¥7,700（包來回巴士＋纜車）比分開買 ¥8,200 平 ¥500，建議當朝喺高山櫃檯買，唔好預先買。"
+          "note": "約1小時45分，¥2,200 單程，唔使預約，5號月台排隊上車。奧飛驒 pass ¥7,700（包來回巴士＋纜車）比分開買 ¥8,200 平 ¥500，建議當朝喺高山櫃檯買，唔好預先買。",
+          "cost": {
+            "amount": 7700,
+            "currency": "JPY",
+            "paid": false,
+            "label": "奧飛驒 pass"
+          }
         },
         {
           "id": "i18",
           "time": "中午–下午",
           "title": "新穗高纜車",
           "status": "planned",
-          "note": "上山約25分鐘到山頂。建議15:45 落山（尾班16:15），約16:40 返到山腳，趕16:55 巴士返高山（尾班直達）。落雪可能延誤山路。"
+          "note": "上山約25分鐘到山頂。建議15:45 落山（尾班16:15），約16:40 返到山腳，趕16:55 巴士返高山（尾班直達）。落雪可能延誤山路。",
+          "cost": {
+            "includedIn": "12月26日 奧飛驒 pass（高山 → 新穗高巴士）"
+          }
         },
         {
           "id": "i19",
           "time": "19:00 尾班",
           "title": "高山 → 名古屋回程巴士",
           "status": "tbd",
-          "note": "未book。19:00→21:45 尾班 ¥3,600；12月16日查仲有26個位。16:55 新穗高巴士實際只趕得切19:00呢班。"
+          "note": "未book。19:00→21:45 尾班 ¥3,600；12月16日查仲有26個位。16:55 新穗高巴士實際只趕得切19:00呢班。",
+          "cost": {
+            "amount": 3600,
+            "currency": "JPY",
+            "paid": false
+          }
         }
       ]
     },
@@ -248,7 +343,12 @@
           "time": "全日",
           "title": "勝尾寺（再去）",
           "status": "planned",
-          "note": ""
+          "note": "",
+          "cost": {
+            "amount": 3160,
+            "currency": "JPY",
+            "paid": false
+          }
         }
       ]
     },
@@ -294,7 +394,12 @@
           "time": "夜晚",
           "title": "USJ",
           "status": "planned",
-          "note": ""
+          "note": "",
+          "cost": {
+            "amount": 836.25,
+            "currency": "HKD",
+            "paid": true
+          }
         }
       ]
     },
@@ -307,7 +412,10 @@
           "time": "夜晚",
           "title": "USJ",
           "status": "planned",
-          "note": ""
+          "note": "",
+          "cost": {
+            "includedIn": "12月31日 USJ"
+          }
         }
       ]
     },
@@ -340,7 +448,10 @@
           "time": "16:15 JST",
           "title": "CX565 大阪 → 台北 → 香港",
           "status": "booked",
-          "note": "21:40 到香港。"
+          "note": "21:40 到香港。",
+          "cost": {
+            "includedIn": "12月23日 CX566 機票（來回）"
+          }
         }
       ]
     }
