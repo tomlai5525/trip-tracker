@@ -756,6 +756,18 @@
     if (it.cost && it.cost.includedIn) sc -= 2;
     return sc;
   }
+  var FOOD_RE = /ラーメン|らーめん|拉麵|麺|麵|うどん|そば|蕎麦|寿司|鮨|すし|丼|定食|食堂|弁当|餃子|焼肉|焼き?鳥|お好み焼|たこ焼|串カツ|天ぷら|とんかつ|カレー|居酒屋|レストラン|restaurant|カフェ|喫茶|cafe|café|coffee|コーヒー|珈琲|ベーカリー|パン|ピザ|バーガー|burger|マクドナルド|mcdonald|モス|すき家|吉野家|松屋|スターバックス|starbucks|ドトール|ビール|ドリンク|飲料|飲み放題|お通し|ランチ|ディナー|食べ放題|kitchen|dining|bistro|ramen|sushi|pizza|bakery|食|飲/i;
+  function looksLikeFood(t) {
+    if (t.kind === "food") return true;
+    if (t.kind && t.kind !== "receipt" && t.kind !== "other") return false;
+    if (t.from || t.train) return false;
+    return FOOD_RE.test([t.name, t.title, t.note].filter(Boolean).join(" "));
+  }
+  function shopName(n) {
+    n = String(n || "").trim();
+    var base = n.replace(/[\s\u3000]*[^\s\u3000]+店$/, "").trim();
+    return base || n;
+  }
   function openScanDialog(t) {
     var d = cur(), dates = d.days.map(function (x) { return x.date; });
     var transport = isTransport(t), sc = scanCost(t);
@@ -765,7 +777,7 @@
       if (!best || s2 > best.sc) best = { di: di, ii: ii, sc: s2 };
     }); });
     if (best && best.sc < 5) best = null;
-    var isFood = t.kind === "food";
+    var isFood = looksLikeFood(t);
     var guessDay = dates.indexOf(t.date) >= 0 ? t.date : best ? dates[best.di] : (dates.indexOf(jstToday()) >= 0 ? jstToday() : dates[0]);
 
     var target = el("select", { onchange: function () { fill(target.value); } },
