@@ -669,7 +669,8 @@
     return el("div", { class: "scan" },
       el("button", { class: "scan-btn", type: "button", onclick: function () { if (readyToScan()) cam.click(); } }, "影車飛／收據"),
       el("button", { class: "scan-btn ghost", type: "button", onclick: function () { if (readyToScan()) lib.click(); } }, "由相簿揀"),
-      el("p", { class: "scan-hint" }, "車飛、收據、價錢牌、餐牌都得。影完會自動讀出資料，配對返行程入面嘅項目，你核對完先儲存。"), cam, lib);
+      el("p", { class: "scan-hint" }, "車飛、收據、價錢牌、餐牌都得。影完會自動讀出資料，配對返行程入面嘅項目，你核對完先儲存。"),
+      el("button", { class: "scan-settings", type: "button", onclick: openSetupDialog }, "連接設定"), cam, lib);
   }
   function readyToScan() {
     var c = cfg();
@@ -720,13 +721,13 @@
       wait.close();
       var s = err && err.status;
       if (s === 401) flash("Worker 密碼唔啱。㩒「編輯行程」再檢查設定。");
-      else if (s === 403) flash("Worker 唔接受呢個網站。檢查 Cloudflare 嘅 ALLOWED_ORIGIN。");
+      else if (s === 403) flash("Worker 唔接受呢個網站。Cloudflare 嘅 ALLOWED_ORIGIN 要填 " + location.origin + "。");
       else if (s === 422) flash("讀唔到車飛資料。影清楚啲再試，或者手動加項目。");
       else if (s === 502) flash("AI 暫時讀唔到（" + ((err.body && err.body.status) || "") + "）。檢查 Worker 嘅 AI binding，或者等陣再試。");
       else if (err && err.message === "img") flash(/hei[cf]/i.test((file.type || "") + " " + (file.name || ""))
         ? "呢部機嘅瀏覽器開唔到 HEIC／HEIF 相。㩒「影車飛」直接影，或者喺相機設定關咗「高效率相片」。"
         : "開唔到呢張相。試下用「影車飛」直接影。");
-      else flash("連唔到 Worker，可能冇網絡或者網址唔啱。");
+      else flash("連唔到 Worker。㩒「連接設定」檢查 Worker 網址，再檢查 Cloudflare 嘅 ALLOWED_ORIGIN。");
     });
   }
   function hhmm(s) { var m = /(\d{1,2}):(\d{2})/.exec(s || ""); return m ? (+m[1]) * 60 + (+m[2]) : null; }

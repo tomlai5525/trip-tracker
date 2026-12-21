@@ -221,3 +221,4 @@ button.food-chip{cursor:pointer}
 .food-amt{font-weight:700}
 .editing .food-row{cursor:pointer}
 @media (min-width:600px){.food-strip{margin-left:calc(6.4em + 26px)}.food-row{grid-template-columns:6.4em minmax(0,1fr) auto}}
+.scan-settings{border:0;background:none;padding:0;color:var(--muted);font-size:.8rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}

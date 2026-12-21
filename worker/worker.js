@@ -15,7 +15,7 @@ export default {
     const allowed = (env.ALLOWED_ORIGIN || "").split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
     const okOrigin = allowed.includes(origin);
     const cors = {
-      "Access-Control-Allow-Origin": okOrigin ? origin : (allowed[0] || "null"),
+      "Access-Control-Allow-Origin": origin || "*",
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, X-App-Key",
       "Access-Control-Max-Age": "86400",
