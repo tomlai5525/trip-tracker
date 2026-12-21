@@ -443,7 +443,7 @@
       .then(function (r) {
         if (!r.ok) throw { status: r.status };
         data = next; draft = null; saving = false; saveDraft(); lsSet(CACHE_KEY, JSON.stringify(next));
-        flash("已儲存。GitHub Pages 大約一兩分鐘更新，之後朋友部機會自動載入。");
+        flash("已儲存");
       })
       .catch(function (err) {
         saving = false;
