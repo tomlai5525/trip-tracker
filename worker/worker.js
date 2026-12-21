@@ -1,5 +1,5 @@
 /**
- * 讀車飛 Worker（Cloudflare Workers AI 版，唔使 Anthropic 或者任何 API key）
+ * 讀車飛同收據 Worker（Cloudflare Workers AI 版，唔使任何 API key）
  *
  * 要喺 Cloudflare 設定：
  *   Bindings：加一個 Workers AI binding，變數名叫 AI
@@ -40,23 +40,27 @@ export default {
       ? body.days.slice(0, 40).map((d) => `${String(d.date).slice(0, 10)} ${String(d.title || "").slice(0, 40)}`).join("\n")
       : "";
 
-    const prompt = `相入面應該係一張日本交通票（新幹線、JR、近鐵、私鐵、機場鐵路、巴士），亦可能係電子票截圖或者機票。
+    const prompt = `呢張相係用戶為日本旅行影低嘅：交通票（新幹線、JR、近鐵、私鐵、機場鐵路、巴士、機票，包括電子票截圖）、門票或酒店等預約確認、收據、發票、價錢牌或者餐牌。
 請讀出資料，只回覆一個 JSON 物件，唔好有任何其他文字，唔好用 Markdown。
 
 欄位：
-- "is_ticket": 係咪車飛或交通票（true/false）
-- "date": 乘車日期，格式 YYYY-MM-DD。票上通常只有月日，年份按下面嘅行程日子推斷。讀唔到就 null
-- "depart_time": 開車時間 "HH:MM"，冇就 null
+- "kind": "ticket"（交通票、機票）、"booking"（門票、酒店、活動嘅預約或付款確認）、"food"（餐廳、快餐店、咖啡店、居酒屋、拉麵店、便利店買嘢食或者飲品嘅收據）、"receipt"（其他收據、發票）、"price_tag"（價錢牌）、"menu"（餐牌）或者 "other"
+- "readable": 認到金額或者車次先係 true；張相矇或者乜都認唔到就 false
+- "date": 日期（乘車日、使用日或者收據日期），格式 YYYY-MM-DD。冇寫年份就按下面嘅行程日子推斷。冇就 null
+- "depart_time": 開車時間 "HH:MM"；收據就填收據上面嘅時間；冇就 null
 - "arrive_time": 到達時間 "HH:MM"，冇就 null
-- "from": 出發站，用漢字（例如 名古屋）
-- "to": 到達站，用漢字（例如 大阪難波）
-- "train": 列車名同車次（例如 "Hinotori 61號"、"Kodama 862"），冇就 null
+- "from": 出發站，用漢字（例如 名古屋）；唔係交通票就 null
+- "to": 到達站，用漢字（例如 大阪難波）；唔係交通票就 null
+- "train": 列車名同車次，列車名用英文寫（例如 "Hinotori 61號"、"Kodama 862"、"Rapi:t β 32號"）；冇就 null
 - "car": 車廂（例如 "3號車"），冇就 null
 - "seat": 座位（例如 "5A"），自由席就寫 "自由席"，冇就 null
-- "price": 價錢（例如 "¥5,690"），冇就 null
-- "operator": 鐵路或巴士公司（例如 "近鐵"、"JR東海"）
-- "title": 一行標題，格式例如 "近鐵 Hinotori 名古屋 → 大阪難波"
-- "note": 一兩句香港粵語，總結車次、車廂座位、價錢同要留意嘅嘢，例如 "Hinotori 61號，3號車 5A，¥5,690。"
+- "name": 店名、景點名或者主要買咗嘅嘢，保留原文（日文照寫，唔好翻譯）；交通票就 null。"food" 就只寫餐廳或者品牌名，唔寫分店、唔寫食咗咩（例如 "McDonald's"、"一蘭"、"すき家"、"Starbucks"、"7-Eleven"）
+- "amount": 要俾或者已經俾嘅總金額（連稅嘅合計、総額、合計、total），用數字同主單位：日圓係円數（例如 3600），港幣係元（例如 63.31）。唔好攞單件價、找續、お預り、現金投入額或者卡號。認唔清就 null
+- "currency": "JPY" 或者 "HKD"。¥、円、日本店舖收據係 JPY；HK$ 或者香港收據係 HKD
+- "paid": 收據、發票、付款確認、已經買咗嘅車飛係 true；價錢牌、餐牌、報價、未買嘅嘢係 false
+- "operator": 鐵路、巴士公司或者店舖集團，冇就 null
+- "title": 一行標題。交通票例如 "近鐵 Hinotori 名古屋 → 大阪難波"；"food" 同 name 一樣只寫餐廳名；其他用店名或者景點名
+- "note": 一兩句香港粵語總結。交通票寫車次、車廂座位同價錢；"food" 只寫總數；其他收據寫買咗咩同總數；價錢牌或者餐牌寫件貨同價錢
 - "warnings": 陣列，用香港粵語列出睇唔清或者唔肯定嘅地方；冇就 []
 
 行程日子：
@@ -66,7 +70,7 @@ ${days}`;
     try {
       const out = await env.AI.run(env.MODEL || "@cf/meta/llama-4-scout-17b-16e-instruct", {
         messages: [
-          { role: "system", content: "你係一個讀日本交通票嘅助手，只會回覆 JSON。" },
+          { role: "system", content: "你係一個讀日本旅行車飛、收據同價錢牌嘅助手，只會回覆 JSON。" },
           { role: "user", content: [
             { type: "text", text: prompt },
             { type: "image_url", image_url: { url: `data:${mediaType};base64,${image}` } },
@@ -88,12 +92,16 @@ ${days}`;
     }
     if (!ticket || typeof ticket !== "object") return json({ error: "unreadable" }, 422);
 
-    // 只留預期嘅欄位，全部轉做文字
+    // 只留預期嘅欄位，全部轉做文字或數字
     const pick = {};
-    for (const k of ["date", "depart_time", "arrive_time", "from", "to", "train", "car", "seat", "price", "operator", "title", "note"]) {
+    for (const k of ["kind", "date", "depart_time", "arrive_time", "from", "to", "train", "car", "seat", "name", "currency", "operator", "title", "note"]) {
       pick[k] = ticket[k] == null ? null : String(ticket[k]).slice(0, 300);
     }
-    pick.is_ticket = ticket.is_ticket !== false;
+    const amt = Number(String(ticket.amount ?? "").replace(/[^\d.]/g, ""));
+    pick.amount = ticket.amount != null && amt > 0 && amt <= 10_000_000 ? amt : null;
+    if (pick.currency !== "HKD") pick.currency = "JPY";
+    pick.paid = ticket.paid === true || ticket.paid === "true";
+    pick.readable = ticket.readable !== false && ticket.readable !== "false";
     pick.warnings = Array.isArray(ticket.warnings) ? ticket.warnings.slice(0, 6).map((w) => String(w).slice(0, 200)) : [];
     return json({ ticket: pick });
   },

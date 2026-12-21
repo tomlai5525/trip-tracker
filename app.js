@@ -43,6 +43,13 @@
       if (c.currency === "JPY") { if (c.paid) jpyPaid += c.amount; else jpyUnpaid += c.amount; }
       else { if (c.paid) hkdPaid += toCents(c.amount); else hkdUnpaid += toCents(c.amount); }
     }); });
+    var foodJpy = 0, foodHkd = 0, foodN = 0;
+    (d.food || []).forEach(function (f) {
+      if (f.amount == null) return;
+      foodN++;
+      if (f.currency === "HKD") { hkdPaid += toCents(f.amount); foodHkd += toCents(f.amount); }
+      else { jpyPaid += f.amount; foodJpy += f.amount; }
+    });
     var conv = null;
     if (fx && fx.rate) {
       var jp = Math.round(jpyPaid * fx.rate * 100), ju = Math.round(jpyUnpaid * fx.rate * 100);
@@ -50,6 +57,7 @@
       conv.total = conv.paid + conv.unpaid;
     }
     return { hkdPaid: hkdPaid, hkdUnpaid: hkdUnpaid, jpyPaid: jpyPaid, jpyUnpaid: jpyUnpaid, unknown: unknown, conv: conv,
+      foodJpy: foodJpy, foodHkd: foodHkd, foodN: foodN,
       any: hkdPaid + hkdUnpaid + jpyPaid + jpyUnpaid > 0 || unknown > 0 };
   }
 
@@ -236,6 +244,7 @@
     }
     line("日圓", s.jpyUnpaid && fmtMoney(s.jpyUnpaid, "JPY"), s.jpyPaid && fmtMoney(s.jpyPaid, "JPY"));
     line("港幣", s.hkdUnpaid && fmtMoney(s.hkdUnpaid / 100, "HKD"), s.hkdPaid && fmtMoney(s.hkdPaid / 100, "HKD"));
+    if (s.foodN) detail.push("其中飲食：" + foodTotalText(s.foodJpy, s.foodHkd) + "（" + s.foodN + " 次）");
     var rateLine = s.conv
       ? "按 100 日圓 = HK$" + (fx.rate * 100).toFixed(2) + " 計" + (fx.date ? "（" + md(fx.date) + " 參考匯率）" : "")
       : "攞唔到匯率，日圓同港幣分開計。";
@@ -248,6 +257,72 @@
       s.unknown ? el("p", { class: "spend-detail" }, "另有 " + s.unknown + " 項金額未知，未計入。") : null,
       el("p", { class: "spend-rate" }, rateLine),
       el("button", { class: "spend-filter", type: "button", onclick: function () { filter = "unpaid"; render(); jumpFirstUnpaid(); } }, "睇未俾嘅項目"));
+  }
+  function foodTotalText(jpy, hkdCents) {
+    var parts = [];
+    if (jpy) parts.push(fmtMoney(jpy, "JPY"));
+    if (hkdCents) parts.push(fmtMoney(hkdCents / 100, "HKD"));
+    var t = parts.join(" ＋ ") || "¥0";
+    if (jpy && fx && fx.rate) t += "，約 " + fmtMoney((Math.round(jpy * fx.rate * 100) + hkdCents) / 100, "HKD");
+    return t;
+  }
+  function foodList(d, date) {
+    return (d.food || []).map(function (f, idx) { return { f: f, idx: idx }; })
+      .filter(function (o) { return date == null || o.f.date === date; })
+      .sort(function (a, b) { return (a.f.date + (a.f.time || "")).localeCompare(b.f.date + (b.f.time || "")); });
+  }
+  function sumFood(list) {
+    var j = 0, h = 0;
+    list.forEach(function (o) { if (o.f.amount == null) return; if (o.f.currency === "HKD") h += toCents(o.f.amount); else j += o.f.amount; });
+    return { jpy: j, hkd: h };
+  }
+  function renderFoodStrip(d, date) {
+    var list = foodList(d, date);
+    if (!list.length && !editing) return null;
+    var tot = sumFood(list);
+    return el("div", { class: "food-strip" },
+      el("span", { class: "food-label" }, "飲食"),
+      list.map(function (o) {
+        var inner = [el("span", null, o.f.name), el("span", { class: "money" }, fmtMoney(o.f.amount, o.f.currency))];
+        return editing
+          ? el("button", { class: "food-chip", type: "button", onclick: function () { openFoodDialog(o.idx); } }, inner)
+          : el("span", { class: "food-chip" }, inner);
+      }),
+      editing ? el("button", { class: "food-chip add", type: "button", "aria-label": "加飲食", onclick: function () { openFoodDialog(-1, { date: date }); } }, "＋ 飲食") : null,
+      list.length > 1 ? el("span", { class: "food-sub money" }, "小計 " + foodTotalText(tot.jpy, tot.hkd)) : null);
+  }
+  function renderFoodView(d) {
+    var all = foodList(d, null), tot = sumFood(all);
+    var dates = [];
+    all.forEach(function (o) { if (dates.indexOf(o.f.date) < 0) dates.push(o.f.date); });
+    return el("div", { class: "food-view" },
+      el("div", { class: "food-total" },
+        el("p", { class: "spend-label" }, "飲食總數"),
+        el("p", { class: "spend-big money" }, all.length ? [tot.jpy ? fmtMoney(tot.jpy, "JPY") : "", tot.hkd ? fmtMoney(tot.hkd / 100, "HKD") : ""].filter(Boolean).join(" ＋ ") : "未有記錄"),
+        el("p", { class: "spend-sub" }, all.length
+          ? (tot.jpy && fx && fx.rate ? "約 " + fmtMoney((Math.round(tot.jpy * fx.rate * 100) + tot.hkd) / 100, "HKD") + "，" : "") + "一共 " + all.length + " 次"
+          : "影食嘢嘅收據，揀「飲食」就會記喺度。"),
+        editing ? el("button", { class: "add-item food-add", type: "button", onclick: function () { openFoodDialog(-1, {}); } }, "＋ 加飲食") : null),
+      dates.map(function (date) {
+        var list = all.filter(function (o) { return o.f.date === date; }), t = sumFood(list);
+        return el("section", { class: "day", id: "f-" + date },
+          el("div", { class: "day-head" },
+            el("h2", { class: "day-date" }, md(date)),
+            el("span", { class: "day-dow" }, "（" + dow(date) + "）"),
+            el("span", { class: "day-title money" }, foodTotalText(t.jpy, t.hkd))),
+          el("ul", { class: "food-rows" }, list.map(function (o) {
+            var attrs = { class: "food-row" };
+            if (editing) {
+              attrs.tabindex = "0"; attrs.role = "button"; attrs["aria-label"] = "編輯：" + o.f.name;
+              attrs.onclick = function () { openFoodDialog(o.idx); };
+              attrs.onkeydown = function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openFoodDialog(o.idx); } };
+            }
+            return el("li", attrs,
+              el("span", { class: "time" }, o.f.time || ""),
+              el("span", { class: "food-name" }, o.f.name),
+              el("span", { class: "money food-amt" }, fmtMoney(o.f.amount, o.f.currency)));
+          })));
+      }));
   }
   function jumpFirstUnpaid() {
     setTimeout(function () { var m = document.querySelector(".main .day"); if (m) m.scrollIntoView({ block: "start" }); }, 30);
@@ -263,17 +338,17 @@
 
   /* ---------- main ---------- */
   function counts(d) {
-    var c = { all: 0, booked: 0, planned: 0, tbd: 0, unpaid: 0 };
+    var c = { all: 0, booked: 0, planned: 0, tbd: 0, unpaid: 0, food: (d.food || []).length };
     d.days.forEach(function (x) { x.items.forEach(function (it) { c.all++; c[it.status] = (c[it.status] || 0) + 1; if (isUnpaid(it.cost)) c.unpaid++; }); });
     return c;
   }
   function renderChips(d) {
     var c = counts(d);
-    var defs = [["all", "全部"], ["booked", "已book"], ["planned", "已計劃"], ["tbd", "未定"], ["unpaid", "未俾錢"]];
+    var defs = [["all", "全部"], ["booked", "已book"], ["planned", "已計劃"], ["tbd", "未定"], ["unpaid", "未俾錢"], ["food", "飲食"]];
     return el("div", { class: "chips", role: "group", "aria-label": "按狀態篩選" }, defs.map(function (p) {
       return el("button", { class: "chip", type: "button", "aria-pressed": filter === p[0] ? "true" : "false",
         onclick: function () { filter = p[0]; render(); } },
-        p[0] !== "all" && p[0] !== "unpaid" ? el("i", { class: p[0], "aria-hidden": "true" }) : null, p[1], el("span", { class: "n" }, c[p[0]] || 0));
+        p[0] !== "all" && p[0] !== "unpaid" && p[0] !== "food" ? el("i", { class: p[0], "aria-hidden": "true" }) : null, p[1], el("span", { class: "n" }, c[p[0]] || 0));
     }));
   }
   function renderDay(day, di) {
@@ -304,9 +379,13 @@
             renderCost(it.cost),
             it.note ? el("p", { class: "note" }, it.note) : null));
       })),
-      editing ? el("button", { class: "add-item", type: "button", onclick: function () { openItemDialog(di, -1); } }, "＋ 加項目") : null);
+      editing ? el("button", { class: "add-item", type: "button", onclick: function () { openItemDialog(di, -1); } }, "＋ 加項目") : null,
+      filter === "all" ? renderFoodStrip(cur(), day.date) : null);
   }
   function renderMain(d) {
+    if (filter === "food") {
+      return el("main", { class: "main" + (editing ? " editing" : "") }, renderChips(d), editing ? renderScan() : null, renderFoodView(d));
+    }
     var days = d.days.map(renderDay).filter(Boolean);
     return el("main", { class: "main" + (editing ? " editing" : "") }, renderChips(d), editing ? renderScan() : null,
       days.length ? days : el("p", { class: "empty" }, "呢個狀態暫時冇項目。揀「全部」睇返成個行程。"),
@@ -517,6 +596,60 @@
     var cur = /HK|港/.test(text) ? "HKD" : "JPY";
     return { amount: cur === "JPY" ? Math.round(v) : v, currency: cur, paid: true };
   }
+  function foodFields(f, d) {
+    var dates = d.days.map(function (x) { return x.date; });
+    var date = f.date && dates.indexOf(f.date) >= 0 ? f.date : (dates.indexOf(jstToday()) >= 0 ? jstToday() : dates[0]);
+    var F = {};
+    F.day = el("select", null, d.days.map(function (x) {
+      return el("option", { value: x.date, selected: x.date === date }, md(x.date) + "（" + dow(x.date) + "）" + x.title);
+    }));
+    F.time = el("input", { type: "text", value: f.time || "", placeholder: "例如 12:40" });
+    F.name = el("input", { type: "text", value: f.name || "", placeholder: "例如 mcd、一蘭" });
+    F.cur = segGroup("fcur", [["JPY", "日圓"], ["HKD", "港幣"]], f.currency || "JPY");
+    F.amt = el("input", { type: "text", inputmode: "decimal", value: f.amount != null ? String(f.amount) : "", placeholder: "例如 780" });
+    F.err = el("p", { class: "field-err", role: "alert" });
+    F.nodes = [
+      el("label", { class: "field" }, "日子", F.day),
+      el("label", { class: "field" }, "時間", F.time),
+      el("label", { class: "field" }, "餐廳", F.name),
+      el("div", { class: "field" }, "金額", el("div", { class: "cost-row" }, F.cur, F.amt), F.err)];
+    F.read = function () {
+      var name = F.name.value.trim();
+      if (!name) { F.name.focus(); return false; }
+      var v = Number(String(F.amt.value).replace(/[,¥￥$HK\s]/g, ""));
+      if (!(v > 0)) { F.err.textContent = "金額要係大過 0 嘅數字。"; F.amt.focus(); return false; }
+      var cur = segVal(F.cur) || "JPY";
+      return { date: F.day.value, time: F.time.value.trim(), name: name, amount: cur === "JPY" ? Math.round(v) : Math.round(v * 100) / 100, currency: cur };
+    };
+    return F;
+  }
+  function putFood(idx, rec, id) {
+    var dd = ensureDraft();
+    if (!dd.food) dd.food = [];
+    rec.id = id || ("f" + Date.now().toString(36));
+    if (idx >= 0) dd.food[idx] = rec; else dd.food.push(rec);
+    dd.food.sort(function (a, b) { return (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")); });
+  }
+  function openFoodDialog(idx, prefill) {
+    var d = cur(), f = idx >= 0 ? d.food[idx] : (prefill || {});
+    var F = foodFields(f, d), del = null, dlg;
+    if (idx >= 0) {
+      del = el("button", { class: "btn danger", type: "button", onclick: function () {
+        if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "確定刪除"; return; }
+        ensureDraft().food.splice(idx, 1); saveDraft(); dlg.close(); render();
+      } }, "刪除");
+    }
+    dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
+      ev.preventDefault();
+      var rec = F.read(); if (!rec) return;
+      putFood(idx, rec, f.id); saveDraft(); dlg.close(); render();
+    } },
+      el("h2", null, idx >= 0 ? "改飲食" : "加飲食"),
+      F.nodes,
+      el("div", { class: "dlg-actions" }, del, el("span", { class: "spacer" }),
+        el("button", { class: "btn", type: "button", onclick: function () { dlg.close(); } }, "取消"),
+        el("button", { class: "btn primary", type: "submit" }, "儲存"))));
+  }
   function openDayDialog(di) {
     var day = cur().days[di], f = el("input", { type: "text", value: day.title });
     var dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
@@ -534,9 +667,9 @@
     var cam = el("input", { type: "file", accept: "image/*", capture: "environment", hidden: true, onchange: onPick });
     var lib = el("input", { type: "file", accept: "image/*", hidden: true, onchange: onPick });
     return el("div", { class: "scan" },
-      el("button", { class: "scan-btn", type: "button", onclick: function () { if (readyToScan()) cam.click(); } }, "影車飛"),
+      el("button", { class: "scan-btn", type: "button", onclick: function () { if (readyToScan()) cam.click(); } }, "影車飛／收據"),
       el("button", { class: "scan-btn ghost", type: "button", onclick: function () { if (readyToScan()) lib.click(); } }, "由相簿揀"),
-      el("p", { class: "scan-hint" }, "影完會自動讀出日期、車次同座位，你核對完先加入。"), cam, lib);
+      el("p", { class: "scan-hint" }, "車飛、收據、價錢牌、餐牌都得。影完會自動讀出資料，配對返行程入面嘅項目，你核對完先儲存。"), cam, lib);
   }
   function readyToScan() {
     var c = cfg();
@@ -566,7 +699,7 @@
   function readTicket(file) {
     var c = cfg(), ctl = new AbortController(), wait;
     wait = openDialog(el("div", { class: "dlg" },
-      el("h2", null, "讀緊車飛…"),
+      el("h2", null, "讀緊張相…"),
       el("p", { class: "note" }, "通常要幾秒到十幾秒。"),
       el("div", { class: "dlg-actions" }, el("span", { class: "spacer" }),
         el("button", { class: "btn", type: "button", onclick: function () { ctl.abort(); wait.close(); } }, "取消"))));
@@ -581,8 +714,7 @@
     }).then(function (j) {
       wait.close();
       var t = j.ticket || {};
-      if (t.is_ticket === false) { flash("睇唔出呢張相係車飛。影清楚啲、成張飛入晒鏡再試。"); return; }
-      openTicketDialog(t);
+      openScanDialog(t);
     }).catch(function (err) {
       if (ctl.signal.aborted) return;
       wait.close();
@@ -598,45 +730,149 @@
     });
   }
   function hhmm(s) { var m = /(\d{1,2}):(\d{2})/.exec(s || ""); return m ? (+m[1]) * 60 + (+m[2]) : null; }
-  function openTicketDialog(t) {
-    var d = cur();
-    var dates = d.days.map(function (x) { return x.date; });
-    var guess = dates.indexOf(t.date) >= 0 ? t.date : (dates.indexOf(jstToday()) >= 0 ? jstToday() : dates[0]);
-    var fDate = el("select", null, d.days.map(function (x) {
-      return el("option", { value: x.date, selected: x.date === guess }, md(x.date) + "（" + dow(x.date) + "）" + x.title);
-    }));
-    var time = [t.depart_time, t.arrive_time].filter(Boolean).join("–");
-    var fTime = el("input", { type: "text", value: time });
-    var fTitle = el("input", { type: "text", value: t.title || [t.from, t.to].filter(Boolean).join(" → ") || "車飛" });
-    var bits = [t.train, [t.car, t.seat].filter(Boolean).join(" "), t.price].filter(Boolean).join("，");
-    var fNote = el("textarea", null); fNote.value = t.note || (bits ? bits + "。" : "");
-    var tcost = costEditor(parsePrice(t.price));
-    var warns = Array.isArray(t.warnings) ? t.warnings.filter(Boolean) : [];
-    if (t.date && dates.indexOf(t.date) < 0) warns.unshift("車飛上嘅日期（" + t.date + "）唔喺行程入面，請揀返啱嘅日子。");
+  var KIND = { food: "飲食", ticket: "車飛", booking: "確認", receipt: "收據", price_tag: "價錢牌", menu: "餐牌", other: "相片" };
+  function isTransport(t) { return t.kind === "ticket" || (!t.kind && !!(t.from || t.train)); }
+  function scanCost(t) {
+    var a = Number(t.amount);
+    if (t.amount != null && a > 0) {
+      var cur = t.currency === "HKD" ? "HKD" : "JPY";
+      return { amount: cur === "JPY" ? Math.round(a) : Math.round(a * 100) / 100, currency: cur, paid: t.paid !== false };
+    }
+    return parsePrice(t.price);
+  }
+  function norm(x) { return String(x || "").toLowerCase().replace(/[\s\u3000・･\-–—→()（）【】「」『』、，。,.:：!！?？]/g, ""); }
+  function matchScore(it, date, t) {
+    var sc = 0, hay = norm(it.title + " " + (it.note || ""));
+    if (t.date && t.date === date) sc += 3;
+    var train = String(t.train || "").split(/[\s\d]/)[0];
+    var toks = [t.from, t.to, t.name, t.operator, train].concat(String(t.title || "").split(/[\s→]+/));
+    var seen = {}, hit = 0;
+    toks.forEach(function (k) { k = norm(k); if (k.length >= 2 && !seen[k]) { seen[k] = 1; if (hay.indexOf(k) >= 0) hit++; } });
+    sc += Math.min(hit, 4) * 2;
+    var a = hhmm(it.time), b = hhmm(t.depart_time);
+    if (a != null && b != null && Math.abs(a - b) <= 30) sc += 3;
+    if (it.status === "tbd") sc += 0.5;
+    if (it.cost && it.cost.includedIn) sc -= 2;
+    return sc;
+  }
+  function openScanDialog(t) {
+    var d = cur(), dates = d.days.map(function (x) { return x.date; });
+    var transport = isTransport(t), sc = scanCost(t);
+    var best = null;
+    d.days.forEach(function (x, di) { x.items.forEach(function (it, ii) {
+      var s2 = matchScore(it, x.date, t);
+      if (!best || s2 > best.sc) best = { di: di, ii: ii, sc: s2 };
+    }); });
+    if (best && best.sc < 5) best = null;
+    var isFood = t.kind === "food";
+    var guessDay = dates.indexOf(t.date) >= 0 ? t.date : best ? dates[best.di] : (dates.indexOf(jstToday()) >= 0 ? jstToday() : dates[0]);
+
+    var target = el("select", { onchange: function () { fill(target.value); } },
+      el("option", { value: "food", selected: isFood }, "飲食"),
+      el("option", { value: "new", selected: !best && !isFood }, "＋ 新項目"),
+      d.days.map(function (x, di) {
+        return el("optgroup", { label: md(x.date) + "（" + dow(x.date) + "）" + x.title }, x.items.map(function (it, ii) {
+          var isBest = best && best.di === di && best.ii === ii;
+          return el("option", { value: di + ":" + ii, selected: isBest && !isFood }, (it.time ? it.time + "　" : "") + it.title + (isBest ? "（建議）" : ""));
+        }));
+      }));
+    var warns = Array.isArray(t.warnings) ? t.warnings.filter(Boolean).slice() : [];
+    if (t.readable === false) warns.unshift("張相認唔清，請自己填返資料。");
+    if (t.date && dates.indexOf(t.date) < 0) warns.push("相入面嘅日期（" + t.date + "）唔喺行程入面。");
+    var body = el("div"), F = {};
+
+    function fill(v) {
+      F.mode = v === "food" ? "food" : "item";
+      if (F.mode === "food") {
+        F.food = foodFields({ date: t.date, time: t.depart_time || "", name: t.name || t.title || "",
+          amount: sc ? sc.amount : null, currency: sc ? sc.currency : "JPY" }, d);
+        body.replaceChildren(); add(body, F.food.nodes);
+        return;
+      }
+      var it = null, di = -1, ii = -1;
+      if (v !== "new") { var p = v.split(":"); di = +p[0]; ii = +p[1]; it = d.days[di].items[ii]; }
+      var ttime = [t.depart_time, t.arrive_time].filter(Boolean).join("–");
+      var paid = sc ? sc.paid : t.paid === true;
+      var time, title, status, note, keepDefault;
+      if (!it) {
+        time = ttime; title = t.title || t.name || [t.from, t.to].filter(Boolean).join(" → ") || "";
+        status = paid ? "booked" : "planned"; note = t.note || ""; keepDefault = false;
+      } else if (transport) {
+        time = ttime || it.time; title = t.title || it.title;
+        status = paid ? "booked" : it.status; note = t.note || ""; keepDefault = false;
+      } else {
+        time = it.time; title = it.title;
+        status = paid && it.status === "tbd" ? "booked" : it.status; note = t.note || ""; keepDefault = true;
+      }
+      F.it = it; F.di = di; F.ii = ii;
+      F.day = it ? null : el("select", null, d.days.map(function (x) {
+        return el("option", { value: x.date, selected: x.date === guessDay }, md(x.date) + "（" + dow(x.date) + "）" + x.title);
+      }));
+      F.time = el("input", { type: "text", value: time });
+      F.title = el("input", { type: "text", value: title });
+      F.status = segGroup("st", [["booked", "已book"], ["planned", "已計劃"], ["tbd", "未定"]], status);
+      F.cost = costEditor(sc);
+      F.note = el("textarea", null); F.note.value = note;
+      F.keep = it && it.note ? el("input", { type: "checkbox", checked: keepDefault }) : null;
+      var old = it && it.cost && it.cost.amount != null && !it.cost.includedIn ? it.cost : null;
+      F.sum = old && sc && old.currency === sc.currency ? el("input", { type: "checkbox", checked: false }) : null;
+      body.replaceChildren();
+      add(body, [
+        F.day ? el("label", { class: "field" }, "日子", F.day) : null,
+        el("label", { class: "field" }, "時間", F.time),
+        el("label", { class: "field" }, "項目", F.title),
+        el("div", { class: "field" }, "狀態", F.status),
+        F.cost.node,
+        F.sum ? el("label", { class: "check" }, F.sum, "加埋原本嘅 " + fmtMoney(old.amount, old.currency) + "（同一項有多過一張收據）") : null,
+        old && !F.sum ? el("p", { class: "note" }, "原本記低咗 " + fmtMoney(old.amount, old.currency) + "，儲存後會換成新金額。") : null,
+        el("label", { class: "field" }, "備註", F.note),
+        F.keep ? el("label", { class: "check" }, F.keep, "保留原本備註（加喺前面）") : null,
+        it && it.note ? el("p", { class: "note" }, "原本備註：" + it.note) : null]);
+    }
+    fill(target.value);
+
     var dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
       ev.preventDefault();
-      var title = fTitle.value.trim();
-      if (!title) { fTitle.focus(); return; }
-      var tc = tcost.read();
-      if (tc === false) return;
-      var obj = { id: "i" + Date.now().toString(36), time: fTime.value.trim(), title: title, status: "booked", note: fNote.value.trim() };
-      if (tc) obj.cost = tc;
-      var dd = ensureDraft(), di = dates.indexOf(fDate.value), items = dd.days[di].items, tm = hhmm(obj.time), at = items.length;
-      if (tm != null) for (var i = 0; i < items.length; i++) { var x = hhmm(items[i].time); if (x != null && x > tm) { at = i; break; } }
-      items.splice(at, 0, obj);
+      if (F.mode === "food") {
+        var rec = F.food.read(); if (!rec) return;
+        putFood(-1, rec); saveDraft(); dlg.close(); filter = "food"; render(); save();
+        setTimeout(function () { var e = document.getElementById("f-" + rec.date); if (e) e.scrollIntoView({ block: "start" }); }, 50);
+        return;
+      }
+      var title = F.title.value.trim();
+      if (!title) { F.title.focus(); return; }
+      var c = F.cost.read();
+      if (c === false) return;
+      if (c && F.sum && F.sum.checked && c.amount != null) {
+        var o = F.it.cost.amount + c.amount;
+        c.amount = c.currency === "JPY" ? Math.round(o) : Math.round(o * 100) / 100;
+      }
+      var note = F.note.value.trim();
+      if (F.keep && F.keep.checked) note = (F.it.note + (note ? " " + note : "")).trim();
+      var dd = ensureDraft(), jumpDate;
+      if (F.it) {
+        var obj = clone(F.it);
+        obj.time = F.time.value.trim(); obj.title = title; obj.status = segVal(F.status) || obj.status; obj.note = note;
+        if (c) obj.cost = c; else delete obj.cost;
+        dd.days[F.di].items[F.ii] = obj; jumpDate = dates[F.di];
+      } else {
+        var nobj = { id: "i" + Date.now().toString(36), time: F.time.value.trim(), title: title, status: segVal(F.status) || "booked", note: note };
+        if (c) nobj.cost = c;
+        var ndi = dates.indexOf(F.day.value), items = dd.days[ndi].items, tm = hhmm(nobj.time), at = items.length;
+        if (tm != null) for (var i = 0; i < items.length; i++) { var x = hhmm(items[i].time); if (x != null && x > tm) { at = i; break; } }
+        items.splice(at, 0, nobj); jumpDate = F.day.value;
+      }
       saveDraft(); dlg.close(); render(); save();
-      setTimeout(function () { jumpTo(fDate.value); }, 50);
+      setTimeout(function () { jumpTo(jumpDate); }, 50);
     } },
-      el("h2", null, "核對車飛資料"),
+      el("h2", null, "核對" + (KIND[t.kind] || "相片") + "資料"),
       warns.length ? el("ul", { class: "warns" }, warns.map(function (w) { return el("li", null, w); })) : null,
-      el("label", { class: "field" }, "日子", fDate),
-      el("label", { class: "field" }, "時間", fTime),
-      el("label", { class: "field" }, "項目", fTitle),
-      tcost.node,
-      el("label", { class: "field" }, "備註", fNote),
+      el("label", { class: "field" }, "加去", target,
+        el("small", null, isFood ? "睇落係食嘢嘅收據，會記入「飲食」。唔啱可以改揀。" : best ? "已經揀咗最似嘅行程項目，儲存會更新嗰一項。唔啱可以改揀，或者揀「新項目」。" : "搵唔到相似嘅項目，會加做新項目。都可以自己揀一項嚟更新。")),
+      body,
       el("div", { class: "dlg-actions" }, el("span", { class: "spacer" }),
         el("button", { class: "btn", type: "button", onclick: function () { dlg.close(); } }, "取消"),
-        el("button", { class: "btn primary", type: "submit" }, "加入並儲存"))));
+        el("button", { class: "btn primary", type: "submit" }, "儲存"))));
   }
 
   /* ---------- render ---------- */
