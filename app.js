@@ -699,20 +699,31 @@
   }
   function readTicket(file) {
     var c = cfg(), ctl = new AbortController(), wait;
+    var waitNote = el("p", { class: "note" }, "通常要幾秒到十幾秒。");
     wait = openDialog(el("div", { class: "dlg" },
       el("h2", null, "讀緊張相…"),
-      el("p", { class: "note" }, "通常要幾秒到十幾秒。"),
+      waitNote,
       el("div", { class: "dlg-actions" }, el("span", { class: "spacer" }),
         el("button", { class: "btn", type: "button", onclick: function () { ctl.abort(); wait.close(); } }, "取消"))));
     var d = cur();
-    shrink(file).then(function (b64img) {
+    function attempt(b64img, n) {
       return fetch(c.worker, { method: "POST", signal: ctl.signal,
         headers: { "Content-Type": "application/json", "X-App-Key": c.secret },
         body: JSON.stringify({ image: b64img, mediaType: "image/jpeg",
-          days: d.days.map(function (x) { return { date: x.date, title: x.title }; }) }) });
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { status: r.status, body: j }; return j; });
-    }).then(function (j) {
+          days: d.days.map(function (x) { return { date: x.date, title: x.title }; }) }) })
+        .then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw { status: r.status, body: j }; return j; });
+        })
+        .catch(function (err) {
+          var busy = err && err.status === 502 && /3046|3040|3007|timeout|capacity/i.test(String(err.body && err.body.status));
+          if (busy && n < 2 && !ctl.signal.aborted) {
+            waitNote.textContent = "AI 有啲慢，自動再試緊（第 " + (n + 2) + " 次）…";
+            return attempt(b64img, n + 1);
+          }
+          throw err;
+        });
+    }
+    shrink(file).then(function (b64img) { return attempt(b64img, 0); }).then(function (j) {
       wait.close();
       var t = j.ticket || {};
       openScanDialog(t);
