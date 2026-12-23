@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T02:38:09.807Z",
+  "updatedAt": "2026-12-23T04:48:14.592Z",
   "route": [
     {
       "name": "大阪",
@@ -144,6 +144,18 @@
           "cost": {
             "amount": 3430.86,
             "currency": "HKD",
+            "paid": true
+          }
+        },
+        {
+          "id": "imxznjpx3",
+          "time": "12:21",
+          "title": "勝尾寿",
+          "status": "booked",
+          "note": "3000 菇 500 我",
+          "cost": {
+            "amount": 3500,
+            "currency": "JPY",
             "paid": true
           }
         },
