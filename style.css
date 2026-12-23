@@ -229,3 +229,18 @@ button.food-chip{cursor:pointer}
 .convert-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 0 0}
 .convert-row small{color:var(--muted);font-size:.78rem}
 .app-version{display:block;color:var(--muted);font-size:.7rem;opacity:.7;margin-top:4px}
+
+/* 拉落嚟更新 */
+html{overscroll-behavior-y:contain}
+.ptr{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);height:52px;z-index:9;display:flex;gap:10px;align-items:center;justify-content:center;color:var(--muted);font-size:.9rem;pointer-events:none;opacity:0;transform:translateY(calc(var(--ptr,0px) - 52px));transition:opacity .2s,transform .2s}
+.ptr.on{opacity:1}
+.ptr.drag{opacity:var(--p,0);transition:none}
+.ptr i{width:18px;height:18px;box-sizing:border-box;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;transform:rotate(calc(var(--p,0)*300deg))}
+.ptr.busy i{animation:ptr-spin .8s linear infinite}
+.ptr.done i{display:none}
+@keyframes ptr-spin{to{transform:rotate(360deg)}}
+#app.ptr-move .shell{transform:translateY(var(--ptr,0px))}
+#app.ptr-settle .shell{transition:transform .2s}
+@media (prefers-reduced-motion: reduce){.ptr,#app.ptr-settle .shell{transition:none}.ptr.busy i{animation-duration:2.4s}}
+.cat-box{margin-top:10px}
+.cat-box>span{font-size:.85rem;color:var(--muted)}

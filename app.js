@@ -7,7 +7,7 @@
   var WD = ["日", "一", "二", "三", "四", "五", "六"];
 
   var data = null, draft = null, editing = false, filter = "all";
-  var saving = false, saveAgain = false, flashTimer = 0, barMsg = "", offline = false, justUpdated = false;
+  var saving = false, saveAgain = false, canRetry = true, conflicts = 0, flashTimer = 0, barMsg = "", offline = false, justUpdated = false;
   var heroBox = null, lastToday = "", installEvt = null;
   var FX_KEY = "trip-fx-cache", FX_URL = "https://api.frankfurter.dev/v1/latest?base=JPY&symbols=HKD";
   var fx = null;
@@ -23,7 +23,7 @@
   }
   function hasAmount(c) { return !!c && c.amount != null && !c.includedIn; }
   function isUnpaid(c) { return !!c && !c.includedIn && !c.paid; }
-  var APP_VERSION = "v15";
+  var APP_VERSION = "v18";
   var CATS = [["food", "飲食"], ["shop", "購物"], ["transport", "交通"], ["other", "其他"]];
   function catOf(f) { return f && f.cat ? f.cat : "food"; }
   function catLabel(k) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === k) return CATS[i][1]; return "飲食"; }
@@ -60,6 +60,11 @@
       b.n++;
       if (f.currency === "HKD") { hkdPaid += toCents(f.amount); foodHkd += toCents(f.amount); b.hkd += toCents(f.amount); }
       else { jpyPaid += f.amount; foodJpy += f.amount; b.jpy += f.amount; }
+    });
+    itemRecords(d).forEach(function (o) { // 總數上面已經計咗，呢度只加落類別小計
+      var f = o.f, b = byCat[f.cat] || (byCat[f.cat] = { jpy: 0, hkd: 0, n: 0 });
+      b.n++;
+      if (f.currency === "HKD") b.hkd += toCents(f.amount); else b.jpy += f.amount;
     });
     var conv = null;
     if (fx && fx.rate) {
@@ -301,8 +306,19 @@
     if (jpy && fx && fx.rate) t += "，約 " + fmtMoney((Math.round(jpy * fx.rate * 100) + hkdCents) / 100, "HKD");
     return t;
   }
+  // 行程項目可以同時記入消費：cost.cat 有寫類別而又已俾，就喺消費度一齊顯示。
+  // 錢只存喺行程項目一個地方，所以總數唔會計兩次，改一邊另一邊即刻跟住變。
+  function inLedger(c) { return !!c && !!c.cat && !!c.paid && hasAmount(c); }
+  function itemRecords(d) {
+    var out = [];
+    d.days.forEach(function (x, di) { x.items.forEach(function (it, ii) {
+      if (inLedger(it.cost)) out.push({ f: { date: x.date, time: it.time, name: it.title, cat: it.cost.cat, amount: it.cost.amount, currency: it.cost.currency }, di: di, ii: ii });
+    }); });
+    return out;
+  }
+  function openRecord(o) { if (o.di != null) openItemDialog(o.di, o.ii); else openFoodDialog(o.idx); }
   function foodList(d, date) {
-    return (d.food || []).map(function (f, idx) { return { f: f, idx: idx }; })
+    return (d.food || []).map(function (f, idx) { return { f: f, idx: idx }; }).concat(itemRecords(d))
       .filter(function (o) { return date == null || o.f.date === date; })
       .sort(function (a, b) { return foodCmp(a.f, b.f); });
   }
@@ -327,7 +343,7 @@
         var inner = [catOf(o.f) !== "food" ? el("span", { class: "chip-cat" }, catLabel(catOf(o.f))) : null,
           el("span", null, o.f.name), el("span", { class: "money" }, fmtMoney(o.f.amount, o.f.currency))];
         return editing
-          ? el("button", { class: "food-chip", type: "button", onclick: function () { openFoodDialog(o.idx); } }, inner)
+          ? el("button", { class: "food-chip", type: "button", onclick: function () { openRecord(o); } }, inner)
           : el("span", { class: "food-chip" }, inner);
       }),
       editing ? el("button", { class: "food-chip add", type: "button", "aria-label": "加消費", onclick: function () { openFoodDialog(-1, { date: date }); } }, "＋ 消費") : null,
@@ -363,8 +379,8 @@
             var attrs = { class: "food-row" };
             if (editing) {
               attrs.tabindex = "0"; attrs.role = "button"; attrs["aria-label"] = "編輯：" + o.f.name;
-              attrs.onclick = function () { openFoodDialog(o.idx); };
-              attrs.onkeydown = function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openFoodDialog(o.idx); } };
+              attrs.onclick = function () { openRecord(o); };
+              attrs.onkeydown = function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openRecord(o); } };
             }
             return el("li", attrs,
               el("span", { class: "time" }, normTime(o.f.time)),
@@ -379,7 +395,7 @@
     d.days.forEach(function (x) { x.items.forEach(function (it) {
       var c = it.cost;
       if (!c || c.includedIn || c.amount == null) return;
-      rows.push([x.date, normTime(it.time), "行程", it.title, c.amount, c.currency, c.paid ? "已俾" : "未俾", hk(c.amount, c.currency)]);
+      rows.push([x.date, normTime(it.time), inLedger(c) ? catLabel(c.cat) : "行程", it.title, c.amount, c.currency, c.paid ? "已俾" : "未俾", hk(c.amount, c.currency)]);
     }); });
     (d.food || []).forEach(function (f) {
       if (f.amount == null) return;
@@ -407,7 +423,7 @@
 
   /* ---------- main ---------- */
   function counts(d) {
-    var c = { all: 0, booked: 0, planned: 0, tbd: 0, unpaid: 0, food: (d.food || []).length };
+    var c = { all: 0, booked: 0, planned: 0, tbd: 0, unpaid: 0, food: foodList(d, null).length };
     d.days.forEach(function (x) { x.items.forEach(function (it) { c.all++; c[it.status] = (c[it.status] || 0) + 1; if (isUnpaid(it.cost)) c.unpaid++; }); });
     return c;
   }
@@ -519,6 +535,10 @@
     out.food.sort(foodCmp);
     return out;
   }
+  // 每次改完都行呢個：收好草稿，再自動儲存去 GitHub，唔使再㩒多次
+  function commit() { saveDraft(); render(); if (hasChanges()) save(); }
+  // 上次未儲存到（冇網絡之類），返到線、返到前台或者定時再試
+  function retrySave() { if (canRetry && !saving && hasChanges() && cfg() && cfg().token) save(); }
   function saveDraft() { dropCleanDraft(); if (draft) lsSet(DRAFT_KEY, JSON.stringify(draft)); else lsDel(DRAFT_KEY); }
   function restoreDraft() {
     try {
@@ -527,11 +547,12 @@
     } catch (e) { lsDel(DRAFT_KEY); }
   }
   function renderBar() {
-    if (!hasChanges() && !barMsg) return null;
-    return el("div", { class: "bar", role: "region", "aria-label": "儲存改動" },
-      el("p", null, barMsg || (saving ? "儲存緊去 GitHub…" : "有改動未儲存，朋友暫時睇唔到。")),
-      hasChanges() ? el("button", { class: "ghost", type: "button", disabled: saving, onclick: function () { draft = null; barMsg = ""; saveDraft(); render(); } }, "放棄改動") : null,
-      hasChanges() ? el("button", { class: "primary", type: "button", disabled: saving, onclick: save }, saving ? "儲存緊…" : "儲存畀朋友睇") : null);
+    if (saving) return el("div", { class: "bar", role: "status" }, el("p", null, "儲存緊…"));
+    if (!hasChanges()) return barMsg ? el("div", { class: "bar", role: "status" }, el("p", null, barMsg)) : null;
+    return el("div", { class: "bar", role: "region", "aria-label": "未儲存到" },
+      el("p", null, barMsg || (canRetry ? "未儲存到，有網絡會自動再試。" : "未儲存到，朋友暫時睇唔到。")),
+      el("button", { class: "ghost", type: "button", onclick: function () { draft = null; barMsg = ""; saveDraft(); render(); } }, "放棄改動"),
+      el("button", { class: "primary", type: "button", onclick: save }, "再試"));
   }
   function b64(str) {
     var bytes = new TextEncoder().encode(str), bin = "";
@@ -543,13 +564,13 @@
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
-  function flash(msg) { barMsg = msg; render(); clearTimeout(flashTimer); flashTimer = setTimeout(function () { barMsg = ""; render(); }, 7000); }
+  function flash(msg, ms) { barMsg = msg; render(); clearTimeout(flashTimer); flashTimer = setTimeout(function () { barMsg = ""; render(); }, ms || 7000); }
   function save() {
     var c = cfg();
     if (!c || !c.token) { openSetupDialog(); return; }
     if (saving) { saveAgain = true; return; } // 上一次未完，完咗會自動再儲多次
-    if (!hasChanges()) { flash("冇嘢改過，唔使儲存。"); return; }
-    var sent = clone(draft), next = stripMeta(sent), merged = false;
+    if (!hasChanges()) return;
+    var sent = clone(draft), next = stripMeta(sent);
     var api = ghApi(c);
     var headers = { Authorization: "Bearer " + c.token, Accept: "application/vnd.github+json" };
     saving = true; barMsg = ""; render();
@@ -562,7 +583,6 @@
         var moved = sent._snap ? JSON.stringify(remote) !== JSON.stringify(sent._snap) : !!remote && remote.updatedAt !== sent._base;
         if (remote && valid(remote) && moved) {
           next = mergeTrip(sent._snap || null, stripMeta(sent), remote);
-          merged = true;
         }
         next.updatedAt = new Date().toISOString();
         return fetch(api, { method: "PUT", headers: headers, body: JSON.stringify({
@@ -578,17 +598,20 @@
           draft = mergeTrip(before, mine, next); draft._base = next.updatedAt; draft._snap = clone(next);
         }
         saveDraft(); lsSet(CACHE_KEY, JSON.stringify(next));
-        var again = saveAgain; saveAgain = false;
-        if (again && hasChanges()) { save(); return; }
-        flash(hasChanges() ? "已儲存。之後改嘅嘢未儲存。" : merged ? "已儲存（已同 GitHub 上面較新嘅版本合併）" : "已儲存");
+        saveAgain = false; canRetry = true; conflicts = 0;
+        if (hasChanges()) { save(); return; }
+        flash("已儲存", 3000);
       })
       .catch(function (err) {
         saving = false; saveAgain = false;
         var s = err && err.status;
+        // 同另一次儲存撞正：隔一陣自動再嚟，會重新合併
+        if ((s === 409 || s === 422) && conflicts < 3) { conflicts++; render(); setTimeout(retrySave, 1500 * conflicts); return; }
+        conflicts = 0; canRetry = !s || s >= 500 || s === 409; // 冇網絡先自動再試；token 錯嗰啲試極都冇用
         if (s === 401 || s === 403) flash("Token 冇權限或者過咗期。㩒「編輯行程」重新設定。");
         else if (s === 404) flash("搵唔到 repo 或 trip.json。檢查用戶名、repo 名同分支。");
-        else if (s === 409 || s === 422) flash("GitHub 拒絕咗今次儲存（" + s + "）。等幾秒再㩒「儲存畀朋友睇」。");
-        else flash("儲存唔到，可能冇網絡。改動仲留喺度，可以再試。");
+        else if (s === 409 || s === 422) flash("GitHub 拒絕咗今次儲存（" + s + "）。等幾秒再㩒「再試」。");
+        else flash("儲存唔到，可能冇網絡。改動仲留喺度，有網絡會自動再試。");
       });
   }
 
@@ -621,7 +644,7 @@
       var old = cfg() || {};
       lsSet(CFG_KEY, JSON.stringify({ owner: fOwner.value.trim(), repo: fRepo.value.trim(), branch: fBranch.value.trim() || "main", token: token,
         worker: fWorker.value.trim().replace(/\/+$/, ""), secret: fSecret.value.trim() || old.secret || "" }));
-      editing = true; dlg.close(); render();
+      editing = true; canRetry = true; dlg.close(); render(); retrySave();
     } },
       el("h2", null, "連接 GitHub"),
       el("label", { class: "field" }, "GitHub 用戶名", fOwner),
@@ -650,7 +673,7 @@
     if (ii >= 0) {
       del = el("button", { class: "btn danger", type: "button", onclick: function () {
         if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "確定刪除"; return; }
-        removeItem(day.date, it, ii); saveDraft(); dlg.close(); render();
+        removeItem(day.date, it, ii); dlg.close(); commit();
       } }, "刪除");
     }
     var cost = costEditor(it.cost);
@@ -659,7 +682,7 @@
     var conv = canConv && it.cost.paid
       ? el("button", { class: "btn", type: "button", onclick: function () {
           dlg.close();
-          openFoodDialog(-1, { date: day.date, time: it.time, name: it.title, amount: it.cost.amount, currency: it.cost.currency, cat: "shop" },
+          openFoodDialog(-1, { date: day.date, time: it.time, name: it.title, amount: it.cost.amount, currency: it.cost.currency, cat: it.cost.cat || "shop" },
             { removeItem: [day.date, it, ii] });
         } }, "轉做消費記錄") : null;
     dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
@@ -672,7 +695,7 @@
       var obj = { id: it.id || ("i" + Date.now().toString(36)), time: normTime(fTime.value), title: title, status: st, note: fNote.value.trim() };
       if (c) obj.cost = c;
       if (!putItem(day.date, ii >= 0 ? it : null, ii, obj)) return;
-      saveDraft(); dlg.close(); render();
+      dlg.close(); commit();
     } },
       el("h2", null, (ii >= 0 ? "改項目" : "加項目") + "，" + md(day.date)),
       el("label", { class: "field" }, "時間", fTime),
@@ -692,9 +715,10 @@
     }));
   }
   function segVal(g) { var i = g.querySelector("input:checked"); return i ? i.value : null; }
-  function costEditor(orig) {
+  // must：影相入嚟嘅一定要揀類別，手動加嘅可以揀「唔使」
+  function costEditor(orig, must) {
     orig = orig || null;
-    var mode = !orig ? "none" : orig.includedIn ? "inc" : orig.amount == null ? "unknown" : "amount";
+    var mode = !orig || orig.none ? "none" : orig.includedIn ? "inc" : orig.amount == null ? "unknown" : "amount";
     var opts = [["none", "冇"], ["amount", "有金額"], ["unknown", "未知"]];
     if (orig && orig.includedIn) opts.push(["inc", "已計喺別項"]);
     var fAmt = el("input", { type: "text", inputmode: "decimal", value: orig && orig.amount != null ? String(orig.amount) : "", placeholder: "例如 3600" });
@@ -705,23 +729,26 @@
     var amtBox = el("div", { class: "cost-row" }, gCur, fAmt);
     var approxBox = el("label", { class: "check" }, fApprox, "大約數");
     var paidBox = el("div", null, gPaid);
+    var gCat = segGroup("ccat", (must ? [] : [["", "唔使"]]).concat(CATS), (orig && orig.cat) || (must ? "other" : ""));
+    var catBox = el("div", { class: "cat-box" }, el("span", null, "同時記入消費"), gCat);
     var incNote = el("small", null, orig && orig.includedIn ? "費用已計喺" + orig.includedIn : "");
     var gMode = segGroup("cmode", opts, mode, sync);
     function sync() {
       var m = segVal(gMode);
       amtBox.hidden = approxBox.hidden = m !== "amount";
-      paidBox.hidden = m !== "amount" && m !== "unknown";
+      paidBox.hidden = catBox.hidden = m !== "amount" && m !== "unknown";
       incNote.hidden = m !== "inc";
     }
     sync();
     return {
-      node: el("div", { class: "field" }, "費用", gMode, amtBox, approxBox, paidBox, incNote, err),
+      node: el("div", { class: "field" }, "費用", gMode, amtBox, approxBox, paidBox, catBox, incNote, err),
       read: function () {
         var m = segVal(gMode);
         if (m === "none") return null;
         if (m === "inc") return { includedIn: orig.includedIn };
         var c = { amount: null, currency: segVal(gCur) || "JPY", paid: segVal(gPaid) === "yes" };
         if (orig && orig.label) c.label = orig.label;
+        if (segVal(gCat)) c.cat = segVal(gCat);
         if (m === "amount") {
           var v = Number(String(fAmt.value).replace(/[,¥￥$HK\s]/g, ""));
           if (!(v > 0)) { err.textContent = "金額要係大過 0 嘅數字。"; fAmt.focus(); return false; }
@@ -788,7 +815,7 @@
         if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "確定刪除"; return; }
         var list = ensureDraft().food || [], i = locate(list, f, idx);
         if (i >= 0) list.splice(i, 1);
-        saveDraft(); dlg.close(); render();
+        dlg.close(); commit();
       } }, "刪除");
     }
     dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
@@ -796,7 +823,7 @@
       var rec = F.read(); if (!rec) return;
       putFood(idx >= 0 ? f : null, idx, rec);
       if (opts && opts.removeItem) removeItem.apply(null, opts.removeItem);
-      saveDraft(); dlg.close(); render();
+      dlg.close(); commit();
     } },
       el("h2", null, opts && opts.removeItem ? "轉做消費記錄" : idx >= 0 ? "改消費" : "加消費"),
       F.nodes,
@@ -809,7 +836,7 @@
     var dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
       ev.preventDefault();
       var dd = dayOf(ensureDraft(), day.date); if (dd) dd.title = f.value.trim() || "未定";
-      saveDraft(); dlg.close(); render();
+      dlg.close(); commit();
     } },
       el("h2", null, md(day.date) + " 嘅標題"),
       el("label", { class: "field" }, "標題", f),
@@ -1027,8 +1054,10 @@
       F.status = segGroup("st", [["booked", "已book"], ["planned", "已計劃"], ["tbd", "未定"]], status);
       var had = (it && it.cost) || null, inc = had && had.includedIn;
       // 讀唔到金額就保留原本費用；已計喺別項嘅預設唔再計，但金額填定，想改都得
-      F.cost = costEditor(!sc ? had : inc ? Object.assign({}, sc, { includedIn: inc })
-        : had && had.label ? Object.assign({}, sc, { label: had.label }) : sc);
+      // 影相入嘅一定會喺消費出現，所以要有類別
+      var base = !sc ? had : Object.assign({}, sc, inc ? { includedIn: inc } : {}, had && had.label ? { label: had.label } : {});
+      F.cost = costEditor(Object.assign({}, base || { includedIn: null, amount: null, paid: true, none: true },
+        { cat: (had && had.cat) || (isFood ? "food" : transport ? "transport" : t.kind === "receipt" ? "shop" : "other") }), true);
       F.note = el("textarea", null); F.note.value = note;
       F.keep = it && it.note ? el("input", { type: "checkbox", checked: keepDefault }) : null;
       var old = it && it.cost && it.cost.amount != null && !it.cost.includedIn ? it.cost : null;
@@ -1054,7 +1083,7 @@
       ev.preventDefault();
       if (F.mode === "food") {
         var rec = F.food.read(); if (!rec) return;
-        putFood(null, -1, rec); saveDraft(); dlg.close(); filter = "food"; render(); save();
+        putFood(null, -1, rec); dlg.close(); filter = "food"; commit();
         setTimeout(function () { var e = document.getElementById("f-" + rec.date); if (e) e.scrollIntoView({ block: "start" }); }, 50);
         return;
       }
@@ -1081,7 +1110,7 @@
         jumpDate = F.day.value;
         if (!putItem(jumpDate, null, -1, nobj)) return;
       }
-      saveDraft(); dlg.close(); render(); save();
+      dlg.close(); commit();
       setTimeout(function () { jumpTo(jumpDate); }, 50);
     } },
       el("h2", null, "核對" + (KIND[t.kind] || "相片") + "資料"),
@@ -1107,20 +1136,130 @@
     var bar = renderBar(); if (bar) app.append(bar);
   }
 
+  /* ---------- 一次過執 12月23日啲數（v18） ----------
+     直接改最新資料，唔使上載 trip.json。每項都要同原本一模一樣先會郁，所以執完或者你自己改過就唔會再行。 */
+  function tidyDec23() {
+    if (!cfg() || !cfg().token || offline || !data) return;
+    var date = "2026-12-23", src = dayOf(cur(), date);
+    if (!src) return;
+    function find(day, id, amount) { return day.items.filter(function (x) { return x.id === id && x.cost && x.cost.amount === amount && !x.cost.cat; })[0]; }
+    if (!find(src, "imxznjpx3", 3500) && !find(src, "imy0aagoj", 8440) && !find(src, "imy0aio35", 2200) && !find(src, "i8", 3250) && !movedByV17(cur())) return;
+    // v17 曾經將呢兩項搬走咗去消費；見到就搬返行程
+    function movedByV17(t) { return (t.food || []).some(function (f) { return f.id === "f-imy0aagoj" || f.id === "f-imy0aio35"; }); }
+    var d = ensureDraft(), day = dayOf(d, date), x;
+    if (!d.food) d.food = [];
+    function spend(id, time, name, cat, amount) {
+      if (d.food.some(function (f) { return f.id === id; })) return;
+      var f = { id: id, date: date, time: time, name: name, amount: amount, currency: "JPY" };
+      if (cat !== "food") f.cat = cat;
+      d.food.push(f);
+    }
+    function back(fid, item) {
+      if (!d.food.some(function (f) { return f.id === fid; })) return;
+      d.food = d.food.filter(function (f) { return f.id !== fid; });
+      if (locate(day.items, item, -1) < 0) day.items.splice(insertAt(day.items, item.time), 0, item);
+    }
+    back("f-imy0aagoj", { id: "imy0aagoj", time: "17:19", title: "UNIQLO", status: "booked", note: "買咗成$8440嘅衫", cost: { amount: 8440, currency: "JPY", paid: true } });
+    back("f-imy0aio35", { id: "imy0aio35", time: "19:10", title: "日本的士初體驗", status: "planned", note: "", cost: { amount: 2200, currency: "JPY", paid: true } });
+    if ((x = find(day, "imxznjpx3", 3500))) {
+      x.cost.amount = 3000; x.title = "勝尾寺"; x.note = "菇 ¥3,000";
+      spend("f-imxznjpx3", "12:21", "勝尾寺", "shop", 500);
+    }
+    // 行程保留，同時記入消費
+    if ((x = find(day, "imy0aagoj", 8440))) x.cost.cat = "shop";
+    if ((x = find(day, "imy0aio35", 2200))) x.cost.cat = "transport";
+    if ((x = find(day, "i8", 3250))) { x.cost.paid = true; x.cost.cat = "food"; }
+    day.items.forEach(function (y) {
+      if (y.id === "i6" && /^赛尾寿名司/.test(y.note)) y.note = "入場費 ¥500";
+      if (y.id === "imxzhbp5f" && /^同城小水/.test(y.note)) y.note = "Suica 車費 ¥240";
+    });
+    d.food.sort(foodCmp);
+    commit();
+  }
+
+  /* ---------- 拉落嚟更新 ---------- */
+  var swReg = null;
+  // 有新版就回傳 true；新 Service Worker 接手時會自動重新載入
+  function checkVersion() {
+    if (!swReg || !navigator.serviceWorker.controller) return Promise.resolve(false);
+    return swReg.update().then(function () { return !!(swReg.installing || swReg.waiting); }).catch(function () { return false; });
+  }
+  function setupPull() {
+    var NEED = 64, MAX = 110, HOLD = 52;
+    var app = document.getElementById("app"), startX = 0, startY = 0, pull = 0, state = "idle", timer = 0;
+    var label = el("span", { role: "status" }), box = el("div", { class: "ptr", "aria-hidden": "true" }, el("i", { "aria-hidden": "true" }), label);
+    document.body.append(box);
+    function show(px, text, cls) {
+      box.className = "ptr on" + (cls ? " " + cls : ""); box.removeAttribute("aria-hidden");
+      box.style.setProperty("--p", Math.min(1, px / NEED)); if (label.textContent !== text) label.textContent = text;
+      app.classList.add("ptr-move"); app.classList.toggle("ptr-settle", cls !== "drag"); app.style.setProperty("--ptr", px + "px");
+      box.style.setProperty("--ptr", px + "px");
+    }
+    function hide() {
+      state = "idle"; pull = 0; box.className = "ptr"; box.setAttribute("aria-hidden", "true"); box.style.setProperty("--ptr", "0px");
+      app.classList.add("ptr-settle"); app.style.setProperty("--ptr", "0px");
+      clearTimeout(timer); timer = setTimeout(function () { if (state === "idle") app.classList.remove("ptr-move", "ptr-settle"); }, 250);
+    }
+    function done(text) { show(HOLD, text, "done"); timer = setTimeout(hide, 1200); }
+    // 手指下面有嘢自己識捲（例如打開摺機嘅左欄）而又未到頂，就唔好搶
+    function innerScrolled(n) { for (; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true; return false; }
+    function refresh() {
+      state = "busy"; show(HOLD, "更新緊…", "busy");
+      var before = JSON.stringify(data), t0 = Date.now();
+      loadFx();
+      Promise.all([checkVersion(), load(false)]).then(function (res) {
+        var fresh = JSON.stringify(data) !== before;
+        setTimeout(function () {
+          if (res[0]) { // 等新版接手自動重新載入；太耐都未得就照收返
+            show(HOLD, "有新版本，載入緊…", "busy");
+            timer = setTimeout(function () { done("新版未載入到，遲啲再試"); }, 15000);
+          } else done(offline ? "冇網絡，顯示緊上次嘅資料" : fresh ? "已更新" : "已經係最新");
+        }, Math.max(0, 500 - (Date.now() - t0)));
+      });
+    }
+    document.addEventListener("touchstart", function (ev) {
+      if (state !== "idle") return;
+      if (ev.touches.length !== 1 || window.scrollY > 0 || saving || document.querySelector("dialog[open]") || innerScrolled(ev.target)) return;
+      startX = ev.touches[0].clientX; startY = ev.touches[0].clientY; pull = 0; state = "ready"; clearTimeout(timer);
+    }, { passive: true });
+    document.addEventListener("touchmove", function (ev) {
+      if (state !== "ready" && state !== "pull") return;
+      if (ev.touches.length !== 1) { hide(); return; }
+      var dx = ev.touches[0].clientX - startX, dy = ev.touches[0].clientY - startY;
+      if (state === "ready") {
+        if (!dx && !dy) return;
+        if (dy <= 0 || Math.abs(dx) > dy) { state = "idle"; return; } // 向上捲或者橫掃，交返俾瀏覽器
+        state = "pull";
+      }
+      if (ev.cancelable) ev.preventDefault();
+      pull = Math.min(MAX, Math.max(0, dy) * 0.5); // 拉一半行一半，似 iPhone 嘅手感
+      show(pull, pull >= NEED ? "放手更新" : "拉落嚟更新", "drag");
+    }, { passive: false });
+    function end() {
+      if (state === "ready") { state = "idle"; return; }
+      if (state !== "pull") return;
+      if (pull >= NEED) refresh(); else hide();
+    }
+    document.addEventListener("touchend", end);
+    document.addEventListener("touchcancel", function () { if (state === "pull" || state === "ready") hide(); });
+  }
+
   /* ---------- start ---------- */
   try { var cached = JSON.parse(lsGet(CACHE_KEY) || "null"); if (valid(cached)) { data = cached; } } catch (e) {}
   if (data) { restoreDraft(); render(); }
   load(true).then(function () {
     if (!draft && data) restoreDraft(), render();
     lastToday = jstToday();
+    tidyDec23(); retrySave();
     if (data && phase() === "during") setTimeout(function () { jumpTo(jstToday()); }, 60);
   });
-  setInterval(function () { if (!document.hidden) load(false); }, POLL_MS);
+  setupPull();
+  setInterval(function () { if (!document.hidden) { load(false); retrySave(); } }, POLL_MS);
   setInterval(tickHero, 30000);
   loadFx();
   setInterval(function () { if (!document.hidden) loadFx(); }, 30 * 60 * 1000);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { load(false); tickHero(); } });
-  window.addEventListener("online", function () { load(false); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { load(false); tickHero(); retrySave(); } });
+  window.addEventListener("online", function () { load(false); retrySave(); });
   window.addEventListener("offline", function () { load(false); });
   window.addEventListener("hashchange", function () { if (location.hash === "#edit") render(); });
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; render(); });
@@ -1129,9 +1268,11 @@
     var hadCtl = !!navigator.serviceWorker.controller, reloading = false;
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       if (hadCtl && !reloading) { reloading = true; location.reload(); }
+      hadCtl = true; // 第一次安裝唔使重新載入，但之後再有新版就要
     });
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("sw.js").then(function (reg) {
+        swReg = reg;
         document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update().catch(function () {}); });
       }).catch(function () {});
     });
