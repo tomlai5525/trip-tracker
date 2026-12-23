@@ -1,10 +1,10 @@
 /* 改咗 index.html／app.js／style.css 之後，將 VERSION 加一，朋友部機就會換新版 */
-const VERSION = "trip-v14";
+const VERSION = "trip-v15";
 const SHELL = ["./", "index.html", "app.js", "style.css", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -23,7 +23,12 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put("trip.json", copy)); }
       return res;
-    }).catch(() => caches.match("trip.json")));
+    }).catch(() => caches.match("trip.json").then((hit) => {
+      if (!hit) return Response.error();
+      // 加個記號，等頁面知道呢份係離線舊檔
+      const headers = new Headers(hit.headers); headers.set("X-From-Cache", "1");
+      return new Response(hit.body, { status: hit.status, headers });
+    })));
     return;
   }
 

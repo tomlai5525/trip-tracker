@@ -7,7 +7,7 @@
   var WD = ["日", "一", "二", "三", "四", "五", "六"];
 
   var data = null, draft = null, editing = false, filter = "all";
-  var saving = false, barMsg = "", offline = false, justUpdated = false;
+  var saving = false, saveAgain = false, flashTimer = 0, barMsg = "", offline = false, justUpdated = false;
   var heroBox = null, lastToday = "", installEvt = null;
   var FX_KEY = "trip-fx-cache", FX_URL = "https://api.frankfurter.dev/v1/latest?base=JPY&symbols=HKD";
   var fx = null;
@@ -23,7 +23,7 @@
   }
   function hasAmount(c) { return !!c && c.amount != null && !c.includedIn; }
   function isUnpaid(c) { return !!c && !c.includedIn && !c.paid; }
-  var APP_VERSION = "v14";
+  var APP_VERSION = "v15";
   var CATS = [["food", "飲食"], ["shop", "購物"], ["transport", "交通"], ["other", "其他"]];
   function catOf(f) { return f && f.cat ? f.cat : "food"; }
   function catLabel(k) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === k) return CATS[i][1]; return "飲食"; }
@@ -120,10 +120,12 @@
   function ghApi(c) {
     return "https://api.github.com/repos/" + encodeURIComponent(c.owner) + "/" + encodeURIComponent(c.repo) + "/contents/trip.json";
   }
+  // 回傳 { d: 行程, cached: 係咪 service worker 離線時俾嘅舊檔 }
   function fetchPages() {
     return fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("http " + r.status);
-      return r.json();
+      var cached = r.headers.get("X-From-Cache") === "1";
+      return r.json().then(function (d) { return { d: d, cached: cached }; });
     });
   }
   function fetchFresh() {
@@ -132,22 +134,23 @@
     return fetch(ghApi(c) + "?ref=" + encodeURIComponent(c.branch || "main") + "&t=" + Date.now(), {
       headers: { Authorization: "Bearer " + c.token, Accept: "application/vnd.github.raw+json" }, cache: "no-store"
     }).then(function (r) { if (!r.ok) throw new Error("gh " + r.status); return r.json(); })
+      .then(function (d) { return { d: d, cached: false }; })
       .catch(function () { return fetchPages(); });
   }
   function load(first) {
-    return fetchFresh().then(function (x) {
-      return x;
-    }).then(function (d) {
+    return fetchFresh().then(function (res) {
+      var d = res.d, wasOffline = offline;
       if (!valid(d)) throw new Error("bad data");
-      offline = false;
-      if (data && Date.parse(d.updatedAt) < Date.parse(data.updatedAt)) { offline = false; return; }
-      var changed = !data || d.updatedAt !== data.updatedAt;
+      offline = res.cached;
+      var older = !!data && Date.parse(d.updatedAt) < Date.parse(data.updatedAt);
+      // 比較內容而唔係淨係睇 updatedAt，咁直接喺 GitHub 手改都會見到
+      var changed = !older && (!data || JSON.stringify(d) !== JSON.stringify(data));
       if (changed) {
         if (data && !first) justUpdated = true;
         data = d; lsSet(CACHE_KEY, JSON.stringify(d));
-        if (draft && draft._base !== d.updatedAt && !hasChanges()) draft = null;
+        dropCleanDraft();
       }
-      if (changed || first) render();
+      if (changed || first || offline !== wasOffline) render();
     }).catch(function () {
       offline = true;
       if (!data) {
@@ -181,9 +184,13 @@
     }
     return [el("p", { class: "hero-big" }, "已經返到香港"), el("p", { class: "hero-sub" }, d.trip.returnText + "。")];
   }
+  function fillHero() {
+    if (!heroBox) return;
+    heroBox.replaceChildren(); add(heroBox, heroContent()); // add() 會跳過 null，replaceChildren 會印個「null」字出嚟
+  }
   function tickHero() {
     if (!data) return;
-    if (heroBox) heroBox.replaceChildren.apply(heroBox, heroContent());
+    fillHero();
     var t = jstToday();
     if (lastToday && t !== lastToday) render();
     lastToday = t;
@@ -227,7 +234,7 @@
           editing = !editing; render();
         } }, editing ? "完成編輯" : "編輯行程") : null);
     heroBox = el("div", { class: "hero", "aria-live": "polite" });
-    heroBox.replaceChildren.apply(heroBox, heroContent());
+    fillHero();
 
     var upd = new Date(data.updatedAt);
     var updText = isNaN(upd) ? "" : upd.toLocaleString("zh-HK", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -297,7 +304,13 @@
   function foodList(d, date) {
     return (d.food || []).map(function (f, idx) { return { f: f, idx: idx }; })
       .filter(function (o) { return date == null || o.f.date === date; })
-      .sort(function (a, b) { return (a.f.date + normTime(a.f.time)).localeCompare(b.f.date + normTime(b.f.time)); });
+      .sort(function (a, b) { return foodCmp(a.f, b.f); });
+  }
+  // 按日子，再按幾點排；冇時間嘅排喺嗰日最前
+  function foodCmp(a, b) {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    var x = slotMin(a.time), y = slotMin(b.time);
+    return (x == null ? -1 : x) - (y == null ? -1 : y);
   }
   function sumFood(list) {
     var j = 0, h = 0;
@@ -452,9 +465,35 @@
 
   /* ---------- drafts & saving to GitHub ---------- */
   function stripMeta(d) { var c = clone(d); delete c._base; delete c._snap; return c; }
-  function hasChanges() { return !!draft && JSON.stringify(stripMeta(draft)) !== JSON.stringify(data); }
+  // 同開始編輯嗰刻嘅版本比，唔好同 data 比：data 會被背景更新換走
+  function hasChanges() { return !!draft && JSON.stringify(stripMeta(draft)) !== JSON.stringify(draft._snap || data); }
+  function dropCleanDraft() { if (draft && !hasChanges()) { draft = null; lsDel(DRAFT_KEY); } }
   function ensureDraft() { if (!draft) { draft = clone(data); draft._base = data.updatedAt; draft._snap = clone(data); } return draft; }
   function byId(arr) { var m = {}; (arr || []).forEach(function (x) { if (x && x.id) m[x.id] = x; }); return m; }
+  // 視窗開住嗰陣背景可能換咗新版，所以儲存時先用日子同 id 搵返，唔好用開窗嗰刻嘅位置
+  function dayOf(d, date) { return d.days.filter(function (x) { return x.date === date; })[0] || null; }
+  function locate(list, orig, hint) {
+    if (!orig) return -1;
+    if (!orig.id) {
+      var j = JSON.stringify(orig);
+      if (JSON.stringify(list[hint]) === j) return hint;
+      for (var k = 0; k < list.length; k++) if (JSON.stringify(list[k]) === j) return k;
+      return -1;
+    }
+    for (var i = 0; i < list.length; i++) if (list[i].id === orig.id) return i;
+    return -1;
+  }
+  function putItem(date, orig, hint, obj) {
+    var dd = dayOf(ensureDraft(), date);
+    if (!dd) { flash("行程入面已經冇咗 " + md(date) + "，今次改動未有儲存。"); return false; }
+    var i = locate(dd.items, orig, hint);
+    if (i >= 0) dd.items[i] = obj; else dd.items.splice(insertAt(dd.items, obj.time), 0, obj);
+    return true;
+  }
+  function removeItem(date, orig, hint) {
+    var dd = dayOf(ensureDraft(), date), i = dd ? locate(dd.items, orig, hint) : -1;
+    if (i >= 0) dd.items.splice(i, 1);
+  }
   function mergeList(b, m, t, insert) {
     var noBase = b == null, B = byId(b), M = byId(m), list = clone(t || []);
     Object.keys(B).forEach(function (id) { if (!M[id]) list = list.filter(function (x) { return x.id !== id; }); });
@@ -477,14 +516,14 @@
       dy.items = mergeList(base ? (bd ? bd.items : []) : null, md.items, dy.items, function (list, x) { list.splice(insertAt(list, x.time), 0, x); });
     });
     out.food = mergeList(base ? (base.food || []) : null, mine.food, theirs.food, function (list, x) { list.push(x); });
-    out.food.sort(function (a, b) { return (a.date + normTime(a.time)).localeCompare(b.date + normTime(b.time)); });
+    out.food.sort(foodCmp);
     return out;
   }
-  function saveDraft() { if (draft) lsSet(DRAFT_KEY, JSON.stringify(draft)); else lsDel(DRAFT_KEY); }
+  function saveDraft() { dropCleanDraft(); if (draft) lsSet(DRAFT_KEY, JSON.stringify(draft)); else lsDel(DRAFT_KEY); }
   function restoreDraft() {
     try {
       var d = JSON.parse(lsGet(DRAFT_KEY) || "null");
-      if (d && valid(d)) { draft = d; editing = canEdit(); } else lsDel(DRAFT_KEY);
+      if (d && valid(d)) { draft = d; dropCleanDraft(); editing = canEdit() && !!draft; } else lsDel(DRAFT_KEY);
     } catch (e) { lsDel(DRAFT_KEY); }
   }
   function renderBar() {
@@ -504,11 +543,13 @@
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
-  function flash(msg) { barMsg = msg; render(); setTimeout(function () { barMsg = ""; render(); }, 7000); }
+  function flash(msg) { barMsg = msg; render(); clearTimeout(flashTimer); flashTimer = setTimeout(function () { barMsg = ""; render(); }, 7000); }
   function save() {
     var c = cfg();
     if (!c || !c.token) { openSetupDialog(); return; }
-    var next = stripMeta(draft), merged = false;
+    if (saving) { saveAgain = true; return; } // 上一次未完，完咗會自動再儲多次
+    if (!hasChanges()) { flash("冇嘢改過，唔使儲存。"); return; }
+    var sent = clone(draft), next = stripMeta(sent), merged = false;
     var api = ghApi(c);
     var headers = { Authorization: "Bearer " + c.token, Accept: "application/vnd.github+json" };
     saving = true; barMsg = ""; render();
@@ -517,8 +558,10 @@
       .then(function (file) {
         var remote = null;
         try { remote = JSON.parse(unb64(file.content)); } catch (e) {}
-        if (remote && valid(remote) && remote.updatedAt && remote.updatedAt !== draft._base) {
-          next = mergeTrip(draft._snap || null, stripMeta(draft), remote);
+        // 比較內容：手改 trip.json 冇改 updatedAt 都要合併，唔好冚咗
+        var moved = sent._snap ? JSON.stringify(remote) !== JSON.stringify(sent._snap) : !!remote && remote.updatedAt !== sent._base;
+        if (remote && valid(remote) && moved) {
+          next = mergeTrip(sent._snap || null, stripMeta(sent), remote);
           merged = true;
         }
         next.updatedAt = new Date().toISOString();
@@ -528,11 +571,19 @@
       })
       .then(function (r) {
         if (!r.ok) throw { status: r.status };
-        data = next; draft = null; saving = false; saveDraft(); lsSet(CACHE_KEY, JSON.stringify(next));
-        flash(merged ? "已儲存（已同 GitHub 上面較新嘅版本合併）" : "已儲存");
+        // 儲存期間又改過嘢：將嗰啲改動搬上新版本，唔好一齊清走
+        var mine = draft && stripMeta(draft), before = stripMeta(sent);
+        data = next; draft = null; saving = false;
+        if (mine && JSON.stringify(mine) !== JSON.stringify(before)) {
+          draft = mergeTrip(before, mine, next); draft._base = next.updatedAt; draft._snap = clone(next);
+        }
+        saveDraft(); lsSet(CACHE_KEY, JSON.stringify(next));
+        var again = saveAgain; saveAgain = false;
+        if (again && hasChanges()) { save(); return; }
+        flash(hasChanges() ? "已儲存。之後改嘅嘢未儲存。" : merged ? "已儲存（已同 GitHub 上面較新嘅版本合併）" : "已儲存");
       })
       .catch(function (err) {
-        saving = false;
+        saving = false; saveAgain = false;
         var s = err && err.status;
         if (s === 401 || s === 403) flash("Token 冇權限或者過咗期。㩒「編輯行程」重新設定。");
         else if (s === 404) flash("搵唔到 repo 或 trip.json。檢查用戶名、repo 名同分支。");
@@ -599,15 +650,17 @@
     if (ii >= 0) {
       del = el("button", { class: "btn danger", type: "button", onclick: function () {
         if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "確定刪除"; return; }
-        ensureDraft().days[di].items.splice(ii, 1); saveDraft(); dlg.close(); render();
+        removeItem(day.date, it, ii); saveDraft(); dlg.close(); render();
       } }, "刪除");
     }
     var cost = costEditor(it.cost);
-    var conv = ii >= 0 && it.cost && it.cost.amount != null && !it.cost.includedIn
+    var canConv = ii >= 0 && it.cost && it.cost.amount != null && !it.cost.includedIn;
+    // 消費記錄一律當已俾，所以未俾嘅項目唔俾轉，費事「仲要俾」計少咗
+    var conv = canConv && it.cost.paid
       ? el("button", { class: "btn", type: "button", onclick: function () {
           dlg.close();
           openFoodDialog(-1, { date: day.date, time: it.time, name: it.title, amount: it.cost.amount, currency: it.cost.currency, cat: "shop" },
-            { removeItem: [di, it.id] });
+            { removeItem: [day.date, it, ii] });
         } }, "轉做消費記錄") : null;
     dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
       ev.preventDefault();
@@ -618,8 +671,7 @@
       if (c === false) return;
       var obj = { id: it.id || ("i" + Date.now().toString(36)), time: normTime(fTime.value), title: title, status: st, note: fNote.value.trim() };
       if (c) obj.cost = c;
-      var dd = ensureDraft().days[di];
-      if (ii >= 0) dd.items[ii] = obj; else dd.items.splice(insertAt(dd.items, obj.time), 0, obj);
+      if (!putItem(day.date, ii >= 0 ? it : null, ii, obj)) return;
       saveDraft(); dlg.close(); render();
     } },
       el("h2", null, (ii >= 0 ? "改項目" : "加項目") + "，" + md(day.date)),
@@ -628,7 +680,8 @@
       el("div", { class: "field" }, "狀態", seg),
       cost.node,
       el("label", { class: "field" }, "備註", fNote),
-      conv ? el("p", { class: "convert-row" }, conv, el("small", null, "收據入錯咗行程？轉做消費記錄，埋數時會分開計。")) : null,
+      conv ? el("p", { class: "convert-row" }, conv, el("small", null, "收據入錯咗行程？轉做消費記錄，埋數時會分開計。" + (it.note ? "備註唔會帶過去。" : "")))
+        : canConv ? el("p", { class: "convert-row" }, el("small", null, "消費記錄只記已俾嘅錢。俾咗錢之後改做「已俾」並儲存，先可以轉做消費記錄。")) : null,
       el("div", { class: "dlg-actions" }, del, el("span", { class: "spacer" }),
         el("button", { class: "btn", type: "button", onclick: function () { dlg.close(); } }, "取消"),
         el("button", { class: "btn primary", type: "submit" }, "儲存"))));
@@ -718,13 +771,14 @@
     };
     return F;
   }
-  function putFood(idx, rec, id) {
+  function putFood(orig, hint, rec) {
     var dd = ensureDraft();
     if (rec.cat === "food") delete rec.cat;
     if (!dd.food) dd.food = [];
-    rec.id = id || ("f" + Date.now().toString(36));
-    if (idx >= 0) dd.food[idx] = rec; else dd.food.push(rec);
-    dd.food.sort(function (a, b) { return (a.date + normTime(a.time)).localeCompare(b.date + normTime(b.time)); });
+    rec.id = (orig && orig.id) || ("f" + Date.now().toString(36));
+    var i = locate(dd.food, orig, hint);
+    if (i >= 0) dd.food[i] = rec; else dd.food.push(rec);
+    dd.food.sort(foodCmp);
   }
   function openFoodDialog(idx, prefill, opts) {
     var d = cur(), f = idx >= 0 ? d.food[idx] : (prefill || {});
@@ -732,17 +786,16 @@
     if (idx >= 0) {
       del = el("button", { class: "btn danger", type: "button", onclick: function () {
         if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "確定刪除"; return; }
-        ensureDraft().food.splice(idx, 1); saveDraft(); dlg.close(); render();
+        var list = ensureDraft().food || [], i = locate(list, f, idx);
+        if (i >= 0) list.splice(i, 1);
+        saveDraft(); dlg.close(); render();
       } }, "刪除");
     }
     dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
       ev.preventDefault();
       var rec = F.read(); if (!rec) return;
-      putFood(idx, rec, f.id);
-      if (opts && opts.removeItem) {
-        var dd = ensureDraft().days[opts.removeItem[0]];
-        dd.items = dd.items.filter(function (x) { return x.id !== opts.removeItem[1]; });
-      }
+      putFood(idx >= 0 ? f : null, idx, rec);
+      if (opts && opts.removeItem) removeItem.apply(null, opts.removeItem);
       saveDraft(); dlg.close(); render();
     } },
       el("h2", null, opts && opts.removeItem ? "轉做消費記錄" : idx >= 0 ? "改消費" : "加消費"),
@@ -754,7 +807,9 @@
   function openDayDialog(di) {
     var day = cur().days[di], f = el("input", { type: "text", value: day.title });
     var dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
-      ev.preventDefault(); ensureDraft().days[di].title = f.value.trim() || "未定"; saveDraft(); dlg.close(); render();
+      ev.preventDefault();
+      var dd = dayOf(ensureDraft(), day.date); if (dd) dd.title = f.value.trim() || "未定";
+      saveDraft(); dlg.close(); render();
     } },
       el("h2", null, md(day.date) + " 嘅標題"),
       el("label", { class: "field" }, "標題", f),
@@ -799,7 +854,7 @@
     });
   }
   function readTicket(file) {
-    var c = cfg(), ctl = new AbortController(), wait;
+    var c = cfg(), ctl = new AbortController(), wait, done = false;
     var waitNote = el("p", { class: "note" }, "通常要幾秒到十幾秒。"), waitLabel = "通常要幾秒到十幾秒。", t0 = Date.now();
     var tick = setInterval(function () {
       if (!document.body.contains(waitNote)) { clearInterval(tick); return; }
@@ -809,7 +864,8 @@
       el("h2", null, "讀緊張相…"),
       waitNote,
       el("div", { class: "dlg-actions" }, el("span", { class: "spacer" }),
-        el("button", { class: "btn", type: "button", onclick: function () { ctl.abort(); wait.close(); } }, "取消"))));
+        el("button", { class: "btn", type: "button", onclick: function () { wait.close(); } }, "取消"))));
+    wait.addEventListener("close", function () { if (!done) ctl.abort(); }); // 取消、Esc、㩒外面都當取消
     var d = cur();
     function attempt(b64img, n) {
       return fetch(c.worker, { method: "POST", signal: ctl.signal,
@@ -830,12 +886,13 @@
         });
     }
     shrink(file).then(function (b64img) { return attempt(b64img, 0); }).then(function (j) {
-      wait.close();
+      if (ctl.signal.aborted) return;
+      done = true; wait.close();
       var t = j.ticket || {};
       openScanDialog(t);
     }).catch(function (err) {
       if (ctl.signal.aborted) return;
-      wait.close();
+      done = true; wait.close();
       var s = err && err.status;
       if (s === 401) flash("Worker 密碼唔啱。㩒「編輯行程」再檢查設定。");
       else if (s === 403) flash("Worker 唔接受呢個網站。Cloudflare 嘅 ALLOWED_ORIGIN 要填 " + location.origin + "。");
@@ -850,7 +907,7 @@
   function normTime(s) {
     s = String(s == null ? "" : s).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
       .replace(/[：﹕]/g, ":").replace(/[〜～]/g, "–").trim();
-    var m = /^(\d{1,2})(\d{2})$/.exec(s);
+    var m = /^(\d{1,2}):?(\d{2})$/.exec(s);
     if (m && +m[1] < 24 && +m[2] < 60) return (m[1].length === 1 ? "0" : "") + m[1] + ":" + m[2];
     return s;
   }
@@ -968,7 +1025,10 @@
       F.time = timeInput(time);
       F.title = el("input", { type: "text", value: title });
       F.status = segGroup("st", [["booked", "已book"], ["planned", "已計劃"], ["tbd", "未定"]], status);
-      F.cost = costEditor(sc);
+      var had = (it && it.cost) || null, inc = had && had.includedIn;
+      // 讀唔到金額就保留原本費用；已計喺別項嘅預設唔再計，但金額填定，想改都得
+      F.cost = costEditor(!sc ? had : inc ? Object.assign({}, sc, { includedIn: inc })
+        : had && had.label ? Object.assign({}, sc, { label: had.label }) : sc);
       F.note = el("textarea", null); F.note.value = note;
       F.keep = it && it.note ? el("input", { type: "checkbox", checked: keepDefault }) : null;
       var old = it && it.cost && it.cost.amount != null && !it.cost.includedIn ? it.cost : null;
@@ -981,7 +1041,9 @@
         el("div", { class: "field" }, "狀態", F.status),
         F.cost.node,
         F.sum ? el("label", { class: "check" }, F.sum, "加埋原本嘅 " + fmtMoney(old.amount, old.currency) + "（同一項有多過一張收據）") : null,
-        old && !F.sum ? el("p", { class: "note" }, "原本記低咗 " + fmtMoney(old.amount, old.currency) + "，儲存後會換成新金額。") : null,
+        !sc && had ? el("p", { class: "note" }, "張相讀唔到金額，保留返原本嘅費用。") : null,
+        sc && inc ? el("p", { class: "note" }, "相入面讀到 " + fmtMoney(sc.amount, sc.currency) + "，但呢項已計喺" + inc + "，所以預設唔再計多次。") : null,
+        old && sc && !F.sum ? el("p", { class: "note" }, "原本記低咗 " + fmtMoney(old.amount, old.currency) + "，儲存後會換成新金額。") : null,
         el("label", { class: "field" }, "備註", F.note),
         F.keep ? el("label", { class: "check" }, F.keep, "保留原本備註（加喺前面）") : null,
         it && it.note ? el("p", { class: "note" }, "原本備註：" + it.note) : null]);
@@ -992,7 +1054,7 @@
       ev.preventDefault();
       if (F.mode === "food") {
         var rec = F.food.read(); if (!rec) return;
-        putFood(-1, rec); saveDraft(); dlg.close(); filter = "food"; render(); save();
+        putFood(null, -1, rec); saveDraft(); dlg.close(); filter = "food"; render(); save();
         setTimeout(function () { var e = document.getElementById("f-" + rec.date); if (e) e.scrollIntoView({ block: "start" }); }, 50);
         return;
       }
@@ -1000,23 +1062,24 @@
       if (!title) { F.title.focus(); return; }
       var c = F.cost.read();
       if (c === false) return;
-      if (c && F.sum && F.sum.checked && c.amount != null) {
+      if (c && F.sum && F.sum.checked && c.amount != null && c.currency === F.it.cost.currency) {
         var o = F.it.cost.amount + c.amount;
         c.amount = c.currency === "JPY" ? Math.round(o) : Math.round(o * 100) / 100;
       }
       var note = F.note.value.trim();
       if (F.keep && F.keep.checked) note = (F.it.note + (note ? " " + note : "")).trim();
-      var dd = ensureDraft(), jumpDate;
+      var jumpDate;
       if (F.it) {
         var obj = clone(F.it);
         obj.time = normTime(F.time.value); obj.title = title; obj.status = segVal(F.status) || obj.status; obj.note = note;
         if (c) obj.cost = c; else delete obj.cost;
-        dd.days[F.di].items[F.ii] = obj; jumpDate = dates[F.di];
+        jumpDate = dates[F.di];
+        if (!putItem(jumpDate, F.it, F.ii, obj)) return;
       } else {
         var nobj = { id: "i" + Date.now().toString(36), time: normTime(F.time.value), title: title, status: segVal(F.status) || "booked", note: note };
         if (c) nobj.cost = c;
-        var items = dd.days[dates.indexOf(F.day.value)].items;
-        items.splice(insertAt(items, nobj.time), 0, nobj); jumpDate = F.day.value;
+        jumpDate = F.day.value;
+        if (!putItem(jumpDate, null, -1, nobj)) return;
       }
       saveDraft(); dlg.close(); render(); save();
       setTimeout(function () { jumpTo(jumpDate); }, 50);
@@ -1034,6 +1097,7 @@
   /* ---------- render ---------- */
   function jumpTo(date) {
     var t = document.getElementById("d-" + date);
+    if (!t && filter !== "all") { filter = "all"; render(); t = document.getElementById("d-" + date); } // 篩選緊就轉返「全部」先跳
     if (t) t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }
   function render() {
@@ -1057,6 +1121,7 @@
   setInterval(function () { if (!document.hidden) loadFx(); }, 30 * 60 * 1000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { load(false); tickHero(); } });
   window.addEventListener("online", function () { load(false); });
+  window.addEventListener("offline", function () { load(false); });
   window.addEventListener("hashchange", function () { if (location.hash === "#edit") render(); });
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; render(); });
   window.addEventListener("appinstalled", function () { installEvt = null; render(); });
