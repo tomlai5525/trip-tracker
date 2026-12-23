@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T07:00:03.890Z",
+  "updatedAt": "2026-12-23T15:24:53.886Z",
   "route": [
     {
       "name": "大阪",
@@ -167,6 +167,18 @@
           "note": "買咗嘢，總數¥3278 透明 達摩 菇",
           "cost": {
             "amount": 3278,
+            "currency": "JPY",
+            "paid": true
+          }
+        },
+        {
+          "id": "imy0aagoj",
+          "time": "17:19",
+          "title": "UNIQLO",
+          "status": "booked",
+          "note": "買咗成$8440嘅衫",
+          "cost": {
+            "amount": 8440,
             "currency": "JPY",
             "paid": true
           }
