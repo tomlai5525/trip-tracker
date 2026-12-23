@@ -222,3 +222,10 @@ button.food-chip{cursor:pointer}
 .editing .food-row{cursor:pointer}
 @media (min-width:600px){.food-strip{margin-left:calc(6.4em + 26px)}.food-row{grid-template-columns:6.4em minmax(0,1fr) auto}}
 .scan-settings{border:0;background:none;padding:0;color:var(--muted);font-size:.8rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.chip-cat{font-size:.7rem;font-weight:700;color:var(--rail);border:1px solid color-mix(in srgb,var(--rail) 40%,transparent);border-radius:4px;padding:0 4px;margin-right:6px;vertical-align:1px}
+.food-chip .chip-cat{margin-right:0}
+.cat-line{margin-top:8px !important;color:var(--muted)}
+.ledger-actions{display:flex;flex-wrap:wrap;gap:8px}
+.convert-row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 0 0}
+.convert-row small{color:var(--muted);font-size:.78rem}
+.app-version{display:block;color:var(--muted);font-size:.7rem;opacity:.7;margin-top:4px}
