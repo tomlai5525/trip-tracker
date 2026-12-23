@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T01:11:49.930Z",
+  "updatedAt": "2026-12-23T01:54:02.652Z",
   "route": [
     {
       "name": "大阪",
@@ -153,6 +153,18 @@
           "title": "豬排中村晚餐（千林）",
           "status": "booked",
           "note": "Tabelog 已確認：1人，1小時時限，即場付款。千林大宮站1號出口行約5分鐘，建議18:35 由酒店出門（堺筋本町 → 天神橋筋六丁目轉谷町線，約30分鐘）。取消費：前一日 ¥1,500／當日 ¥3,000。"
+        },
+        {
+          "id": "imxzhbp5f",
+          "time": "",
+          "title": "Suica 公共交通",
+          "status": "booked",
+          "note": "同城小水轄券 240 日團",
+          "cost": {
+            "amount": 240,
+            "currency": "JPY",
+            "paid": true
+          }
         }
       ]
     },
