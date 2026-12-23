@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T16:05:14.612Z",
+  "updatedAt": "2026-12-23T16:31:53.445Z",
   "route": [
     {
       "name": "大阪",
@@ -128,7 +128,7 @@
           "time": "上午",
           "title": "勝尾寺",
           "status": "booked",
-          "note": "赛尾寿名司司橋橋名司司橋橋 名称后券券名称后券券名称后券券 500圈圈圈圈圈圈",
+          "note": "入場費 ¥500",
           "cost": {
             "amount": 500,
             "currency": "JPY",
@@ -150,11 +150,11 @@
         {
           "id": "imxznjpx3",
           "time": "12:21",
-          "title": "勝尾寿",
+          "title": "勝尾寺",
           "status": "booked",
-          "note": "3000 菇 500 我",
+          "note": "菇 ¥3,000",
           "cost": {
-            "amount": 3500,
+            "amount": 3000,
             "currency": "JPY",
             "paid": true
           }
@@ -180,7 +180,8 @@
           "cost": {
             "amount": 8440,
             "currency": "JPY",
-            "paid": true
+            "paid": true,
+            "cat": "shop"
           }
         },
         {
@@ -192,7 +193,8 @@
           "cost": {
             "amount": 3250,
             "currency": "JPY",
-            "paid": false
+            "paid": true,
+            "cat": "food"
           }
         },
         {
@@ -200,7 +202,7 @@
           "time": "",
           "title": "Suica 公共交通",
           "status": "booked",
-          "note": "同城小水轄券 240 日團",
+          "note": "Suica 車費 ¥240",
           "cost": {
             "amount": 240,
             "currency": "JPY",
@@ -233,14 +235,15 @@
         },
         {
           "id": "imy0aio35",
-          "time": "1910",
+          "time": "19:10",
           "title": "日本的士初體驗",
           "status": "planned",
           "note": "",
           "cost": {
             "amount": 2200,
             "currency": "JPY",
-            "paid": true
+            "paid": true,
+            "cat": "transport"
           }
         }
       ]
@@ -563,6 +566,15 @@
       "id": "fmxzft6mb"
     },
     {
+      "id": "f-imxznjpx3",
+      "date": "2026-12-23",
+      "time": "12:21",
+      "name": "勝尾寺",
+      "amount": 500,
+      "currency": "JPY",
+      "cat": "shop"
+    },
+    {
       "date": "2026-12-23",
       "time": "15:07",
       "name": "YORKYS Creperie 三番街店",
@@ -572,19 +584,19 @@
     },
     {
       "date": "2026-12-23",
-      "time": "15:38",
-      "name": "シルクレーム 阪急三番街店",
-      "amount": 700,
-      "currency": "JPY",
-      "id": "fmxzrz3s9"
-    },
-    {
-      "date": "2026-12-23",
       "time": "1533",
       "name": "御鷹茶屋",
       "amount": 1120,
       "currency": "JPY",
       "id": "fmxzs90am"
+    },
+    {
+      "date": "2026-12-23",
+      "time": "15:38",
+      "name": "シルクレーム 阪急三番街店",
+      "amount": 700,
+      "currency": "JPY",
+      "id": "fmxzrz3s9"
     },
     {
       "date": "2026-12-23",
