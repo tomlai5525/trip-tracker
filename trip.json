@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T04:48:14.592Z",
+  "updatedAt": "2026-12-23T05:06:11.258Z",
   "route": [
     {
       "name": "大阪",
@@ -155,6 +155,18 @@
           "note": "3000 菇 500 我",
           "cost": {
             "amount": 3500,
+            "currency": "JPY",
+            "paid": true
+          }
+        },
+        {
+          "id": "imxzo6soe",
+          "time": "13:38",
+          "title": "花の茶屋",
+          "status": "booked",
+          "note": "買咗嘢，總數¥3278 透明 達摩 菇",
+          "cost": {
+            "amount": 3278,
             "currency": "JPY",
             "paid": true
           }
