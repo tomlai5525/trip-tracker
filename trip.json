@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T06:30:14.881Z",
+  "updatedAt": "2026-12-23T06:52:10.864Z",
   "route": [
     {
       "name": "大阪",
@@ -540,6 +540,14 @@
       "amount": 480,
       "currency": "JPY",
       "id": "fmxzr6wd5"
+    },
+    {
+      "date": "2026-12-23",
+      "time": "15:38",
+      "name": "シルクレーム 阪急三番街店",
+      "amount": 700,
+      "currency": "JPY",
+      "id": "fmxzrz3s9"
     }
   ]
 }
