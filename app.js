@@ -23,7 +23,7 @@
   }
   function hasAmount(c) { return !!c && c.amount != null && !c.includedIn; }
   function isUnpaid(c) { return !!c && !c.includedIn && !c.paid; }
-  var APP_VERSION = "v18";
+  var APP_VERSION = "v19";
   var CATS = [["food", "飲食"], ["shop", "購物"], ["transport", "交通"], ["other", "其他"]];
   function catOf(f) { return f && f.cat ? f.cat : "food"; }
   function catLabel(k) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === k) return CATS[i][1]; return "飲食"; }
@@ -436,6 +436,18 @@
         p[0] !== "all" && p[0] !== "unpaid" && p[0] !== "food" ? el("i", { class: p[0], "aria-hidden": "true" }) : null, p[1], el("span", { class: "n" }, c[p[0]] || 0));
     }));
   }
+  // 當日已俾嘅錢：行程加消費。itemRecords 已經包喺行程入面，所以只加 food[]，唔會計兩次。
+  // 港幣多數係預先俾咗嘅機票酒店，所以分開寫，唔同日圓撈埋。
+  function dayPaid(d, day) {
+    var jpy = 0, hkd = 0;
+    function plus(amount, cur) { if (cur === "HKD") hkd += toCents(amount); else jpy += amount; }
+    day.items.forEach(function (it) { if (hasAmount(it.cost) && it.cost.paid) plus(it.cost.amount, it.cost.currency); });
+    (d.food || []).forEach(function (f) { if (f.date === day.date && f.amount != null) plus(f.amount, f.currency); });
+    var lines = [];
+    if (jpy) lines.push("當日已俾 " + foodTotalText(jpy, 0));
+    if (hkd) lines.push((jpy ? "另外港幣 " : "當日已俾 ") + fmtMoney(hkd / 100, "HKD"));
+    return lines.map(function (t) { return el("p", { class: "day-paid money" }, t); });
+  }
   function renderDay(day, di) {
     var today = jstToday(), ph = phase();
     var items = orderItems(day.items.map(function (it, ii) { return { it: it, ii: ii }; }))
@@ -448,7 +460,8 @@
         el("span", { class: "day-dow" }, "（" + dow(day.date) + "）"),
         el("span", { class: "day-title" }, day.title),
         day.date === today && ph === "during" ? el("span", { class: "today-tag" }, "今日") : null,
-        editing ? el("span", { class: "day-tools" }, el("button", { class: "mini", type: "button", onclick: function () { openDayDialog(di); } }, "改標題")) : null),
+        editing ? el("span", { class: "day-tools" }, el("button", { class: "mini", type: "button", onclick: function () { openDayDialog(di); } }, "改標題")) : null,
+        filter === "all" ? dayPaid(cur(), day) : null),
       el("ol", { class: "items" }, items.map(function (o) {
         var it = o.it, attrs = { class: "item", "data-s": it.status };
         if (editing) {

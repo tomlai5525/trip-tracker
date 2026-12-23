@@ -244,3 +244,4 @@ html{overscroll-behavior-y:contain}
 @media (prefers-reduced-motion: reduce){.ptr,#app.ptr-settle .shell{transition:none}.ptr.busy i{animation-duration:2.4s}}
 .cat-box{margin-top:10px}
 .cat-box>span{font-size:.85rem;color:var(--muted)}
+.day-paid{flex:0 0 100%;margin:0;font-size:.85rem;color:var(--muted)}
