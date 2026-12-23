@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-22T22:33:46.779Z",
+  "updatedAt": "2026-12-23T00:18:22.183Z",
   "route": [
     {
       "name": "大阪",
@@ -456,5 +456,14 @@
       ]
     }
   ],
-  "food": []
+  "food": [
+    {
+      "date": "2026-12-23",
+      "time": "07:03",
+      "name": "McDonald's 関西空港店",
+      "amount": 860,
+      "currency": "JPY",
+      "id": "fmxzdwnry"
+    }
+  ]
 }
