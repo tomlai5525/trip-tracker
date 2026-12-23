@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T02:32:42.207Z",
+  "updatedAt": "2026-12-23T02:34:01.876Z",
   "route": [
     {
       "name": "大阪",
@@ -157,6 +157,18 @@
           "note": "同城小水轄券 240 日團",
           "cost": {
             "amount": 240,
+            "currency": "JPY",
+            "paid": true
+          }
+        },
+        {
+          "id": "imxzir4ed",
+          "time": "",
+          "title": "勝尾寺巴士",
+          "status": "booked",
+          "note": "巴士 ¥800",
+          "cost": {
+            "amount": 800,
             "currency": "JPY",
             "paid": true
           }
