@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T06:52:10.864Z",
+  "updatedAt": "2026-12-23T06:54:52.815Z",
   "route": [
     {
       "name": "大阪",
@@ -167,6 +167,18 @@
           "note": "買咗嘢，總數¥3278 透明 達摩 菇",
           "cost": {
             "amount": 3278,
+            "currency": "JPY",
+            "paid": true
+          }
+        },
+        {
+          "id": "imxzs2kqy",
+          "time": "15:33",
+          "title": "御鷹茶屋",
+          "status": "booked",
+          "note": "",
+          "cost": {
+            "amount": 1120,
             "currency": "JPY",
             "paid": true
           }
