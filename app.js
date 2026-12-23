@@ -58,7 +58,7 @@
     }
     return { hkdPaid: hkdPaid, hkdUnpaid: hkdUnpaid, jpyPaid: jpyPaid, jpyUnpaid: jpyUnpaid, unknown: unknown, conv: conv,
       foodJpy: foodJpy, foodHkd: foodHkd, foodN: foodN,
-      any: hkdPaid + hkdUnpaid + jpyPaid + jpyUnpaid > 0 || unknown > 0 };
+      any: hkdPaid + hkdUnpaid + jpyPaid + jpyUnpaid > 0 || unknown > 0 || foodN > 0 };
   }
 
   /* ---------- helpers ---------- */
@@ -106,13 +106,30 @@
   function valid(d) { return d && d.trip && Array.isArray(d.days) && Array.isArray(d.route); }
 
   /* ---------- loading & sync ---------- */
-  function load(first) {
+  function ghApi(c) {
+    return "https://api.github.com/repos/" + encodeURIComponent(c.owner) + "/" + encodeURIComponent(c.repo) + "/contents/trip.json";
+  }
+  function fetchPages() {
     return fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("http " + r.status);
       return r.json();
+    });
+  }
+  function fetchFresh() {
+    var c = cfg();
+    if (!c || !c.token || !c.owner || !c.repo) return fetchPages();
+    return fetch(ghApi(c) + "?ref=" + encodeURIComponent(c.branch || "main") + "&t=" + Date.now(), {
+      headers: { Authorization: "Bearer " + c.token, Accept: "application/vnd.github.raw+json" }, cache: "no-store"
+    }).then(function (r) { if (!r.ok) throw new Error("gh " + r.status); return r.json(); })
+      .catch(function () { return fetchPages(); });
+  }
+  function load(first) {
+    return fetchFresh().then(function (x) {
+      return x;
     }).then(function (d) {
       if (!valid(d)) throw new Error("bad data");
       offline = false;
+      if (data && Date.parse(d.updatedAt) < Date.parse(data.updatedAt)) { offline = false; return; }
       var changed = !data || d.updatedAt !== data.updatedAt;
       if (changed) {
         if (data && !first) justUpdated = true;
@@ -269,7 +286,7 @@
   function foodList(d, date) {
     return (d.food || []).map(function (f, idx) { return { f: f, idx: idx }; })
       .filter(function (o) { return date == null || o.f.date === date; })
-      .sort(function (a, b) { return (a.f.date + (a.f.time || "")).localeCompare(b.f.date + (b.f.time || "")); });
+      .sort(function (a, b) { return (a.f.date + normTime(a.f.time)).localeCompare(b.f.date + normTime(b.f.time)); });
   }
   function sumFood(list) {
     var j = 0, h = 0;
@@ -318,7 +335,7 @@
               attrs.onkeydown = function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openFoodDialog(o.idx); } };
             }
             return el("li", attrs,
-              el("span", { class: "time" }, o.f.time || ""),
+              el("span", { class: "time" }, normTime(o.f.time)),
               el("span", { class: "food-name" }, o.f.name),
               el("span", { class: "money food-amt" }, fmtMoney(o.f.amount, o.f.currency)));
           })));
@@ -353,7 +370,7 @@
   }
   function renderDay(day, di) {
     var today = jstToday(), ph = phase();
-    var items = day.items.map(function (it, ii) { return { it: it, ii: ii }; })
+    var items = orderItems(day.items.map(function (it, ii) { return { it: it, ii: ii }; }))
       .filter(function (o) { return filter === "all" || (filter === "unpaid" ? isUnpaid(o.it.cost) : o.it.status === filter); });
     if (!items.length && !(editing && filter === "all")) return null;
     var past = (ph === "during" && day.date < today) || ph === "after";
@@ -372,7 +389,7 @@
           attrs.onkeydown = function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openItemDialog(di, o.ii); } };
         }
         return el("li", attrs,
-          el("div", { class: "time" }, it.time),
+          el("div", { class: "time" }, normTime(it.time)),
           el("div", { class: "rail", "aria-hidden": "true" }, el("span", { class: "mark" })),
           el("div", { class: "body" },
             el("h3", null, it.title), el("span", { class: "badge " + it.status }, LABEL[it.status] || it.status),
@@ -394,14 +411,40 @@
   }
 
   /* ---------- drafts & saving to GitHub ---------- */
-  function stripMeta(d) { var c = clone(d); delete c._base; return c; }
+  function stripMeta(d) { var c = clone(d); delete c._base; delete c._snap; return c; }
   function hasChanges() { return !!draft && JSON.stringify(stripMeta(draft)) !== JSON.stringify(data); }
-  function ensureDraft() { if (!draft) { draft = clone(data); draft._base = data.updatedAt; } return draft; }
+  function ensureDraft() { if (!draft) { draft = clone(data); draft._base = data.updatedAt; draft._snap = clone(data); } return draft; }
+  function byId(arr) { var m = {}; (arr || []).forEach(function (x) { if (x && x.id) m[x.id] = x; }); return m; }
+  function mergeList(b, m, t, insert) {
+    var noBase = b == null, B = byId(b), M = byId(m), list = clone(t || []);
+    Object.keys(B).forEach(function (id) { if (!M[id]) list = list.filter(function (x) { return x.id !== id; }); });
+    (m || []).forEach(function (x) {
+      var bx = B[x.id], i = -1;
+      list.forEach(function (y, k) { if (y.id === x.id) i = k; });
+      if (noBase) { if (i < 0) insert(list, clone(x)); else if (JSON.stringify(list[i]) !== JSON.stringify(x)) list[i] = clone(x); }
+      else if (!bx) { if (i < 0) insert(list, clone(x)); }
+      else if (JSON.stringify(bx) !== JSON.stringify(x)) { if (i >= 0) list[i] = clone(x); else insert(list, clone(x)); }
+    });
+    return list;
+  }
+  function mergeTrip(base, mine, theirs) {
+    var out = clone(theirs);
+    function day(arr, date) { return (arr || []).filter(function (x) { return x.date === date; })[0]; }
+    out.days.forEach(function (dy) {
+      var bd = base ? day(base.days, dy.date) : null, md = day(mine.days, dy.date);
+      if (!md) return;
+      if (bd && md.title !== bd.title) dy.title = md.title;
+      dy.items = mergeList(base ? (bd ? bd.items : []) : null, md.items, dy.items, function (list, x) { list.splice(insertAt(list, x.time), 0, x); });
+    });
+    out.food = mergeList(base ? (base.food || []) : null, mine.food, theirs.food, function (list, x) { list.push(x); });
+    out.food.sort(function (a, b) { return (a.date + normTime(a.time)).localeCompare(b.date + normTime(b.time)); });
+    return out;
+  }
   function saveDraft() { if (draft) lsSet(DRAFT_KEY, JSON.stringify(draft)); else lsDel(DRAFT_KEY); }
   function restoreDraft() {
     try {
       var d = JSON.parse(lsGet(DRAFT_KEY) || "null");
-      if (d && d._base === data.updatedAt) { draft = d; editing = canEdit(); } else lsDel(DRAFT_KEY);
+      if (d && valid(d)) { draft = d; editing = canEdit(); } else lsDel(DRAFT_KEY);
     } catch (e) { lsDel(DRAFT_KEY); }
   }
   function renderBar() {
@@ -425,9 +468,8 @@
   function save() {
     var c = cfg();
     if (!c || !c.token) { openSetupDialog(); return; }
-    var next = stripMeta(draft);
-    next.updatedAt = new Date().toISOString();
-    var api = "https://api.github.com/repos/" + encodeURIComponent(c.owner) + "/" + encodeURIComponent(c.repo) + "/contents/trip.json";
+    var next = stripMeta(draft), merged = false;
+    var api = ghApi(c);
     var headers = { Authorization: "Bearer " + c.token, Accept: "application/vnd.github+json" };
     saving = true; barMsg = ""; render();
     fetch(api + "?ref=" + encodeURIComponent(c.branch || "main"), { headers: headers, cache: "no-store" })
@@ -435,7 +477,11 @@
       .then(function (file) {
         var remote = null;
         try { remote = JSON.parse(unb64(file.content)); } catch (e) {}
-        if (remote && remote.updatedAt && remote.updatedAt !== draft._base) throw { status: "stale" };
+        if (remote && valid(remote) && remote.updatedAt && remote.updatedAt !== draft._base) {
+          next = mergeTrip(draft._snap || null, stripMeta(draft), remote);
+          merged = true;
+        }
+        next.updatedAt = new Date().toISOString();
         return fetch(api, { method: "PUT", headers: headers, body: JSON.stringify({
           message: "更新行程 " + new Date().toLocaleString("zh-HK"), branch: c.branch || "main",
           sha: file.sha, content: b64(JSON.stringify(next, null, 2) + "\n") }) });
@@ -443,15 +489,14 @@
       .then(function (r) {
         if (!r.ok) throw { status: r.status };
         data = next; draft = null; saving = false; saveDraft(); lsSet(CACHE_KEY, JSON.stringify(next));
-        flash("已儲存");
+        flash(merged ? "已儲存（已同 GitHub 上面較新嘅版本合併）" : "已儲存");
       })
       .catch(function (err) {
         saving = false;
         var s = err && err.status;
-        if (s === "stale") flash("GitHub 上面有較新嘅版本。改動仲留喺度，重新打開頁面再試。");
-        else if (s === 401 || s === 403) flash("Token 冇權限或者過咗期。㩒「編輯行程」重新設定。");
+        if (s === 401 || s === 403) flash("Token 冇權限或者過咗期。㩒「編輯行程」重新設定。");
         else if (s === 404) flash("搵唔到 repo 或 trip.json。檢查用戶名、repo 名同分支。");
-        else if (s === 409 || s === 422) flash("GitHub 拒絕咗今次儲存（" + s + "）。等一陣再試。");
+        else if (s === 409 || s === 422) flash("GitHub 拒絕咗今次儲存（" + s + "）。等幾秒再㩒「儲存畀朋友睇」。");
         else flash("儲存唔到，可能冇網絡。改動仲留喺度，可以再試。");
       });
   }
@@ -525,10 +570,10 @@
       var st = (seg.querySelector("input:checked") || {}).value || "planned";
       var c = cost.read();
       if (c === false) return;
-      var obj = { id: it.id || ("i" + Date.now().toString(36)), time: fTime.value.trim(), title: title, status: st, note: fNote.value.trim() };
+      var obj = { id: it.id || ("i" + Date.now().toString(36)), time: normTime(fTime.value), title: title, status: st, note: fNote.value.trim() };
       if (c) obj.cost = c;
       var dd = ensureDraft().days[di];
-      if (ii >= 0) dd.items[ii] = obj; else dd.items.push(obj);
+      if (ii >= 0) dd.items[ii] = obj; else dd.items.splice(insertAt(dd.items, obj.time), 0, obj);
       saveDraft(); dlg.close(); render();
     } },
       el("h2", null, (ii >= 0 ? "改項目" : "加項目") + "，" + md(day.date)),
@@ -619,7 +664,7 @@
       var v = Number(String(F.amt.value).replace(/[,¥￥$HK\s]/g, ""));
       if (!(v > 0)) { F.err.textContent = "金額要係大過 0 嘅數字。"; F.amt.focus(); return false; }
       var cur = segVal(F.cur) || "JPY";
-      return { date: F.day.value, time: F.time.value.trim(), name: name, amount: cur === "JPY" ? Math.round(v) : Math.round(v * 100) / 100, currency: cur };
+      return { date: F.day.value, time: normTime(F.time.value), name: name, amount: cur === "JPY" ? Math.round(v) : Math.round(v * 100) / 100, currency: cur };
     };
     return F;
   }
@@ -628,7 +673,7 @@
     if (!dd.food) dd.food = [];
     rec.id = id || ("f" + Date.now().toString(36));
     if (idx >= 0) dd.food[idx] = rec; else dd.food.push(rec);
-    dd.food.sort(function (a, b) { return (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")); });
+    dd.food.sort(function (a, b) { return (a.date + normTime(a.time)).localeCompare(b.date + normTime(b.time)); });
   }
   function openFoodDialog(idx, prefill) {
     var d = cur(), f = idx >= 0 ? d.food[idx] : (prefill || {});
@@ -686,12 +731,12 @@
     return new Promise(function (res, rej) {
       var url = URL.createObjectURL(file), img = new Image();
       img.onload = function () {
-        var max = 1600, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var max = 1280, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
         w = Math.round(w * k); h = Math.round(h * k);
         var c = document.createElement("canvas"); c.width = w; c.height = h;
         c.getContext("2d").drawImage(img, 0, 0, w, h);
         URL.revokeObjectURL(url);
-        res(c.toDataURL("image/jpeg", 0.85).split(",")[1]);
+        res(c.toDataURL("image/jpeg", 0.8).split(",")[1]);
       };
       img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("img")); };
       img.src = url;
@@ -699,7 +744,11 @@
   }
   function readTicket(file) {
     var c = cfg(), ctl = new AbortController(), wait;
-    var waitNote = el("p", { class: "note" }, "通常要幾秒到十幾秒。");
+    var waitNote = el("p", { class: "note" }, "通常要幾秒到十幾秒。"), waitLabel = "通常要幾秒到十幾秒。", t0 = Date.now();
+    var tick = setInterval(function () {
+      if (!document.body.contains(waitNote)) { clearInterval(tick); return; }
+      waitNote.textContent = waitLabel + "（" + Math.round((Date.now() - t0) / 1000) + " 秒）";
+    }, 1000);
     wait = openDialog(el("div", { class: "dlg" },
       el("h2", null, "讀緊張相…"),
       waitNote,
@@ -716,8 +765,9 @@
         })
         .catch(function (err) {
           var busy = err && err.status === 502 && /3046|3040|3007|timeout|capacity/i.test(String(err.body && err.body.status));
-          if (busy && n < 2 && !ctl.signal.aborted) {
-            waitNote.textContent = "AI 有啲慢，自動再試緊（第 " + (n + 2) + " 次）…";
+          var unread = err && err.status === 422 && n < 1;
+          if ((busy && n < 2 || unread) && !ctl.signal.aborted) {
+            waitLabel = unread ? "第一次讀唔清，自動再讀緊…" : "AI 有啲慢，自動再試緊（第 " + (n + 2) + " 次）…";
             return attempt(b64img, n + 1);
           }
           throw err;
@@ -733,7 +783,7 @@
       var s = err && err.status;
       if (s === 401) flash("Worker 密碼唔啱。㩒「編輯行程」再檢查設定。");
       else if (s === 403) flash("Worker 唔接受呢個網站。Cloudflare 嘅 ALLOWED_ORIGIN 要填 " + location.origin + "。");
-      else if (s === 422) flash("讀唔到車飛資料。影清楚啲再試，或者手動加項目。");
+      else if (s === 422) flash("讀唔到張相嘅資料。影清楚啲再試，或者手動加項目。");
       else if (s === 502) flash("AI 暫時讀唔到（" + ((err.body && err.body.status) || "") + "）。檢查 Worker 嘅 AI binding，或者等陣再試。");
       else if (err && err.message === "img") flash(/hei[cf]/i.test((file.type || "") + " " + (file.name || ""))
         ? "呢部機嘅瀏覽器開唔到 HEIC／HEIF 相。㩒「影車飛」直接影，或者喺相機設定關咗「高效率相片」。"
@@ -741,7 +791,34 @@
       else flash("連唔到 Worker。㩒「連接設定」檢查 Worker 網址，再檢查 Cloudflare 嘅 ALLOWED_ORIGIN。");
     });
   }
-  function hhmm(s) { var m = /(\d{1,2}):(\d{2})/.exec(s || ""); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  function normTime(s) {
+    s = String(s == null ? "" : s).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[：﹕]/g, ":").replace(/[〜～]/g, "–").trim();
+    var m = /^(\d{1,2})(\d{2})$/.exec(s);
+    if (m && +m[1] < 24 && +m[2] < 60) return (m[1].length === 1 ? "0" : "") + m[1] + ":" + m[2];
+    return s;
+  }
+  function hhmm(s) { var m = /(\d{1,2}):(\d{2})/.exec(normTime(s)); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  var SLOTS = [[/朝早|早上|清早|早餐/, 420], [/上午/, 600], [/中午|午餐|午飯/, 720], [/下晝|下午/, 900], [/傍晚|黃昏/, 1080], [/晚餐後|晚飯後/, 1230], [/晚餐|晚飯/, 1140], [/夜晚|晚上|夜/, 1320]];
+  function slotMin(s) {
+    var t = hhmm(s);
+    if (t != null) return t;
+    s = String(s || "");
+    for (var i = 0; i < SLOTS.length; i++) if (SLOTS[i][0].test(s)) return SLOTS[i][1];
+    return null;
+  }
+  function orderItems(list) {
+    var prev = -1;
+    list.forEach(function (o) { var k = slotMin(o.it.time); o.key = k == null ? prev : k; prev = o.key; });
+    return list.sort(function (a, b) { return a.key - b.key; });
+  }
+  function insertAt(items, time) {
+    var tm = slotMin(time);
+    if (tm == null) return items.length;
+    var keyed = orderItems(items.map(function (it, ii) { return { it: it, ii: ii }; }));
+    for (var i = 0; i < keyed.length; i++) if (keyed[i].key > tm) return keyed[i].ii;
+    return items.length;
+  }
   var KIND = { food: "飲食", ticket: "車飛", booking: "確認", receipt: "收據", price_tag: "價錢牌", menu: "餐牌", other: "相片" };
   function isTransport(t) { return t.kind === "ticket" || (!t.kind && !!(t.from || t.train)); }
   function scanCost(t) {
@@ -773,11 +850,6 @@
     if (t.kind && t.kind !== "receipt" && t.kind !== "other") return false;
     if (t.from || t.train) return false;
     return FOOD_RE.test([t.name, t.title, t.note].filter(Boolean).join(" "));
-  }
-  function shopName(n) {
-    n = String(n || "").trim();
-    var base = n.replace(/[\s\u3000]*[^\s\u3000]+店$/, "").trim();
-    return base || n;
   }
   function openScanDialog(t) {
     var d = cur(), dates = d.days.map(function (x) { return x.date; });
@@ -876,15 +948,14 @@
       var dd = ensureDraft(), jumpDate;
       if (F.it) {
         var obj = clone(F.it);
-        obj.time = F.time.value.trim(); obj.title = title; obj.status = segVal(F.status) || obj.status; obj.note = note;
+        obj.time = normTime(F.time.value); obj.title = title; obj.status = segVal(F.status) || obj.status; obj.note = note;
         if (c) obj.cost = c; else delete obj.cost;
         dd.days[F.di].items[F.ii] = obj; jumpDate = dates[F.di];
       } else {
-        var nobj = { id: "i" + Date.now().toString(36), time: F.time.value.trim(), title: title, status: segVal(F.status) || "booked", note: note };
+        var nobj = { id: "i" + Date.now().toString(36), time: normTime(F.time.value), title: title, status: segVal(F.status) || "booked", note: note };
         if (c) nobj.cost = c;
-        var ndi = dates.indexOf(F.day.value), items = dd.days[ndi].items, tm = hhmm(nobj.time), at = items.length;
-        if (tm != null) for (var i = 0; i < items.length; i++) { var x = hhmm(items[i].time); if (x != null && x > tm) { at = i; break; } }
-        items.splice(at, 0, nobj); jumpDate = F.day.value;
+        var items = dd.days[dates.indexOf(F.day.value)].items;
+        items.splice(insertAt(items, nobj.time), 0, nobj); jumpDate = F.day.value;
       }
       saveDraft(); dlg.close(); render(); save();
       setTimeout(function () { jumpTo(jumpDate); }, 50);
