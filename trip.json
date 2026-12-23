@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T05:17:20.042Z",
+  "updatedAt": "2026-12-23T06:30:14.881Z",
   "route": [
     {
       "name": "大阪",
@@ -532,6 +532,14 @@
       "amount": 162,
       "currency": "JPY",
       "id": "fmxzft6mb"
+    },
+    {
+      "date": "2026-12-23",
+      "time": "15:07",
+      "name": "YORKYS Creperie 三番街店",
+      "amount": 480,
+      "currency": "JPY",
+      "id": "fmxzr6wd5"
     }
   ]
 }
