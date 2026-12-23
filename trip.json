@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T15:24:53.886Z",
+  "updatedAt": "2026-12-23T15:27:31.090Z",
   "route": [
     {
       "name": "大阪",
@@ -568,6 +568,14 @@
       "amount": 1120,
       "currency": "JPY",
       "id": "fmxzs90am"
+    },
+    {
+      "date": "2026-12-23",
+      "time": "22:16",
+      "name": "FamilyMart 淡路町三丁目店",
+      "amount": 162,
+      "currency": "JPY",
+      "id": "fmy0adtzf"
     }
   ]
 }
