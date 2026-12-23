@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T02:34:01.876Z",
+  "updatedAt": "2026-12-23T02:38:09.807Z",
   "route": [
     {
       "name": "大阪",
@@ -128,7 +128,12 @@
           "time": "上午",
           "title": "勝尾寺",
           "status": "booked",
-          "note": ""
+          "note": "赛尾寿名司司橋橋名司司橋橋 名称后券券名称后券券名称后券券 500圈圈圈圈圈圈",
+          "cost": {
+            "amount": 500,
+            "currency": "JPY",
+            "paid": true
+          }
         },
         {
           "id": "i7",
