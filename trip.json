@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-23T00:20:32.818Z",
+  "updatedAt": "2026-12-23T00:55:38.945Z",
   "route": [
     {
       "name": "大阪",
@@ -464,6 +464,14 @@
       "amount": 860,
       "currency": "JPY",
       "id": "fmxzdwnry"
+    },
+    {
+      "date": "2026-12-23",
+      "time": "09:53",
+      "name": "ミニストップ 平野町3丁目店",
+      "amount": 162,
+      "currency": "JPY",
+      "id": "fmxzf8loa"
     }
   ]
 }
