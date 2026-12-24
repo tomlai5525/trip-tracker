@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-24T00:57:43.408Z",
+  "updatedAt": "2026-12-24T03:14:04.755Z",
   "route": [
     {
       "name": "大阪",
@@ -269,13 +269,13 @@
         {
           "id": "imy0ur3p1",
           "time": "09:35",
-          "title": "北濱去宇治",
-          "status": "planned",
-          "note": "",
+          "title": "Suica 公共交通：¥490 北濱 → 宇治",
+          "status": "booked",
+          "note": "¥490",
           "cost": {
-            "amount": null,
+            "amount": 490,
             "currency": "JPY",
-            "paid": false,
+            "paid": true,
             "cat": "transport"
           }
         },
