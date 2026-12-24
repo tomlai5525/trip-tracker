@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-24T22:22:54.934Z",
+  "updatedAt": "2026-12-24T22:23:59.613Z",
   "route": [
     {
       "name": "大阪",
@@ -356,6 +356,19 @@
             "amount": 995.32,
             "currency": "HKD",
             "paid": true
+          }
+        },
+        {
+          "id": "imy24p947",
+          "time": "22:16",
+          "title": "名古屋 → 栄",
+          "status": "booked",
+          "note": "¥210",
+          "cost": {
+            "amount": 210,
+            "currency": "JPY",
+            "paid": true,
+            "cat": "transport"
           }
         }
       ]
