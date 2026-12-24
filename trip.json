@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-24T12:20:14.725Z",
+  "updatedAt": "2026-12-24T12:23:52.333Z",
   "route": [
     {
       "name": "大阪",
@@ -293,14 +293,15 @@
         },
         {
           "id": "i11",
-          "time": "15:00–15:30",
-          "title": "Nintendo Museum 入場",
+          "time": "15:00",
+          "title": "JR宇治站去JR小倉站",
           "status": "booked",
-          "note": "成人票 ¥3,300",
+          "note": "JR宇治站去JR小倉站",
           "cost": {
-            "amount": 3300,
+            "amount": 150,
             "currency": "JPY",
-            "paid": true
+            "paid": true,
+            "cat": "transport"
           }
         },
         {
