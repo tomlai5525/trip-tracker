@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-24T12:23:52.333Z",
+  "updatedAt": "2026-12-24T22:22:54.934Z",
   "route": [
     {
       "name": "大阪",
@@ -137,10 +137,15 @@
         },
         {
           "id": "i7",
-          "time": "07:04",
-          "title": "浅川区巷屋橋駕上輪券礼都城市",
+          "time": "下午",
+          "title": "大阪本町御堂筋佳閣酒店（洲際旗下）",
           "status": "booked",
-          "note": "价值1肥。张票。"
+          "note": "淡路町3-2-7。拎28吋喼用本町站升降機路線：月台升降機 → 北南改札 → 北中至北北連絡通路 → 升降機上地面，行約6分鐘，全程唔使搬梯。唔好跟酒店寫嘅本町1號／淀屋橋11號出口。",
+          "cost": {
+            "amount": 3430.86,
+            "currency": "HKD",
+            "paid": true
+          }
         },
         {
           "id": "imxznjpx3",
@@ -292,7 +297,7 @@
           }
         },
         {
-          "id": "i11",
+          "id": "i11-jr",
           "time": "15:00",
           "title": "JR宇治站去JR小倉站",
           "status": "booked",
@@ -302,6 +307,18 @@
             "currency": "JPY",
             "paid": true,
             "cat": "transport"
+          }
+        },
+        {
+          "id": "i11",
+          "time": "15:00–15:30",
+          "title": "Nintendo Museum 入場",
+          "status": "booked",
+          "note": "成人票 ¥3,300",
+          "cost": {
+            "amount": 3300,
+            "currency": "JPY",
+            "paid": true
           }
         },
         {
