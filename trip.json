@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-24T12:18:12.362Z",
+  "updatedAt": "2026-12-24T12:18:27.482Z",
   "route": [
     {
       "name": "大阪",
@@ -633,7 +633,7 @@
     {
       "date": "2026-12-24",
       "time": "14:07",
-      "name": "伊䕨久右衛門",
+      "name": "宇治茶伊䕨久右衛門",
       "amount": 9117,
       "currency": "JPY",
       "id": "fmy1j27gc"
