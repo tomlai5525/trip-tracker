@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-24T12:18:27.482Z",
+  "updatedAt": "2026-12-24T12:20:14.725Z",
   "route": [
     {
       "name": "大阪",
@@ -305,10 +305,16 @@
         },
         {
           "id": "i12",
-          "time": "晚餐後",
-          "title": "宇治 → 京都",
-          "status": "tbd",
-          "note": "約 ¥310。大行李留大阪酒店定帶細袋未定；宇治站儲物櫃未揀。"
+          "time": "07:16",
+          "title": "JR 小倉 → 京都",
+          "status": "booked",
+          "note": "JR 小倉到京都，車費310日圓",
+          "cost": {
+            "amount": 310,
+            "currency": "JPY",
+            "paid": true,
+            "cat": "transport"
+          }
         },
         {
           "id": "i13",
