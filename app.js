@@ -7,7 +7,7 @@
   var WD = ["日", "一", "二", "三", "四", "五", "六"];
 
   var data = null, draft = null, editing = false, filter = "all";
-  var saving = false, saveAgain = false, canRetry = true, conflicts = 0, flashTimer = 0, barMsg = "", offline = false, justUpdated = false;
+  var undo = null, saving = false, saveAgain = false, canRetry = true, conflicts = 0, flashTimer = 0, barMsg = "", offline = false, justUpdated = false;
   var heroBox = null, lastToday = "", installEvt = null;
   var FX_KEY = "trip-fx-cache", FX_URL = "https://api.frankfurter.dev/v1/latest?base=JPY&symbols=HKD";
   var fx = null;
@@ -23,7 +23,7 @@
   }
   function hasAmount(c) { return !!c && c.amount != null && !c.includedIn; }
   function isUnpaid(c) { return !!c && !c.includedIn && !c.paid; }
-  var APP_VERSION = "v19";
+  var APP_VERSION = "v20";
   var CATS = [["food", "飲食"], ["shop", "購物"], ["transport", "交通"], ["other", "其他"]];
   function catOf(f) { return f && f.cat ? f.cat : "food"; }
   function catLabel(k) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === k) return CATS[i][1]; return "飲食"; }
@@ -559,9 +559,19 @@
       if (d && valid(d)) { draft = d; dropCleanDraft(); editing = canEdit() && !!draft; } else lsDel(DRAFT_KEY);
     } catch (e) { lsDel(DRAFT_KEY); }
   }
+  // 還原啱啱嗰次改動；期間其他人加咗嘅嘢照留低
+  function undoLast() {
+    if (!undo || saving || hasChanges()) return;
+    var u = undo; undo = null;
+    ensureDraft();
+    var base = draft._base, snap = draft._snap;
+    draft = mergeTrip(u.after, u.before, stripMeta(draft)); draft._base = base; draft._snap = snap;
+    commit();
+  }
   function renderBar() {
     if (saving) return el("div", { class: "bar", role: "status" }, el("p", null, "儲存緊…"));
-    if (!hasChanges()) return barMsg ? el("div", { class: "bar", role: "status" }, el("p", null, barMsg)) : null;
+    if (!hasChanges()) return barMsg ? el("div", { class: "bar", role: "status" }, el("p", null, barMsg),
+      undo && canEdit() ? el("button", { class: "ghost", type: "button", onclick: undoLast }, "還原") : null) : null;
     return el("div", { class: "bar", role: "region", "aria-label": "未儲存到" },
       el("p", null, barMsg || (canRetry ? "未儲存到，有網絡會自動再試。" : "未儲存到，朋友暫時睇唔到。")),
       el("button", { class: "ghost", type: "button", onclick: function () { draft = null; barMsg = ""; saveDraft(); render(); } }, "放棄改動"),
@@ -577,7 +587,7 @@
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
-  function flash(msg, ms) { barMsg = msg; render(); clearTimeout(flashTimer); flashTimer = setTimeout(function () { barMsg = ""; render(); }, ms || 7000); }
+  function flash(msg, ms) { barMsg = msg; render(); clearTimeout(flashTimer); flashTimer = setTimeout(function () { barMsg = ""; undo = null; render(); }, ms || 7000); }
   function save() {
     var c = cfg();
     if (!c || !c.token) { openSetupDialog(); return; }
@@ -606,6 +616,7 @@
         if (!r.ok) throw { status: r.status };
         // 儲存期間又改過嘢：將嗰啲改動搬上新版本，唔好一齊清走
         var mine = draft && stripMeta(draft), before = stripMeta(sent);
+        undo = sent._snap ? { before: sent._snap, after: before } : null;
         data = next; draft = null; saving = false;
         if (mine && JSON.stringify(mine) !== JSON.stringify(before)) {
           draft = mergeTrip(before, mine, next); draft._base = next.updatedAt; draft._snap = clone(next);
@@ -613,7 +624,7 @@
         saveDraft(); lsSet(CACHE_KEY, JSON.stringify(next));
         saveAgain = false; canRetry = true; conflicts = 0;
         if (hasChanges()) { save(); return; }
-        flash("已儲存", 3000);
+        flash("已儲存", 8000);
       })
       .catch(function (err) {
         saving = false; saveAgain = false;
@@ -983,14 +994,25 @@
     return parsePrice(t.price);
   }
   function norm(x) { return String(x || "").toLowerCase().replace(/[\s\u3000・･\-–—→()（）【】「」『』、，。,.:：!！?？]/g, ""); }
+  // 淨係得地名或者車種唔算「似」，唔係嘅話「大阪」兩個字就會撞中大阪酒店
+  var GENERIC = /^(日本|香港|大阪|大阪市|京都|京都市|名古屋|名古屋市|高山|宇治|關西|関西|巴士|バス|電車|jr|酒店|ホテル|乗車券|乘車券|車票|車飛|入場|門票)$/;
+  var TRANSPORT_RE = /→|➜|⇒|巴士|バス|火車|電車|地鐵|metro|suica|icoca|jr|rapi|新幹線|kodama|hinotori|近鐵|航班|cx\d/i;
+  function itemIsTransport(it) { return TRANSPORT_RE.test(it.title); }
   function matchScore(it, date, t) {
-    var sc = 0, hay = norm(it.title + " " + (it.note || ""));
-    if (t.date && t.date === date) sc += 3;
-    var train = String(t.train || "").split(/[\s\d]/)[0];
-    var toks = [t.from, t.to, t.name, t.operator, train].concat(String(t.title || "").split(/[\s→]+/));
+    var hay = norm(it.title + " " + (it.note || "")), transport = isTransport(t);
+    function has(k) { k = norm(k).replace(/[駅站]$/, ""); return k.length >= 2 && hay.indexOf(k) >= 0; }
+    var train = norm(t.train), code = train.length >= 4 && hay.indexOf(train) >= 0;
+    // 車飛只可以對返交通項目，而且要車次啱，或者出發同到達都啱
+    if (transport && !(itemIsTransport(it) && (code || (has(t.from) && has(t.to))))) return 0;
     var seen = {}, hit = 0;
-    toks.forEach(function (k) { k = norm(k); if (k.length >= 2 && !seen[k]) { seen[k] = 1; if (hay.indexOf(k) >= 0) hit++; } });
-    sc += Math.min(hit, 4) * 2;
+    [t.from, t.to, t.name, t.operator, String(t.train || "").split(/[\s\d]/)[0]].concat(String(t.title || "").split(/[\s→]+/)).forEach(function (k) {
+      k = norm(k);
+      if (k.length < 2 || seen[k] || (!transport && GENERIC.test(k))) return;
+      seen[k] = 1; if (hay.indexOf(k) >= 0) hit++;
+    });
+    if (!hit && !code) return 0; // 淨係日子同時間啱，唔可以當係同一項
+    var sc = Math.min(hit, 4) * 2 + (code ? 2 : 0);
+    if (t.date && t.date === date) sc += 3;
     var a = hhmm(it.time), b = hhmm(t.depart_time);
     if (a != null && b != null && Math.abs(a - b) <= 30) sc += 3;
     if (it.status === "tbd") sc += 0.5;
@@ -1012,7 +1034,7 @@
       var s2 = matchScore(it, x.date, t);
       if (!best || s2 > best.sc) best = { di: di, ii: ii, sc: s2 };
     }); });
-    if (best && best.sc < 5) best = null;
+    if (best && (best.sc < 5 || t.readable === false)) best = null;
     var isFood = looksLikeFood(t);
     var receiptish = !transport && (t.kind === "receipt" || t.kind === "other" || !t.kind);
     var strong = best && best.sc >= 7;
@@ -1051,9 +1073,9 @@
       if (!it) {
         time = ttime; title = t.title || t.name || [t.from, t.to].filter(Boolean).join(" → ") || "";
         status = paid ? "booked" : "planned"; note = t.note || ""; keepDefault = false;
-      } else if (transport) {
-        time = ttime || it.time; title = t.title || it.title;
-        status = paid ? "booked" : it.status; note = t.note || ""; keepDefault = false;
+      } else if (transport && itemIsTransport(it)) {
+        time = ttime || it.time; title = it.title;
+        status = paid ? "booked" : it.status; note = t.note || ""; keepDefault = true;
       } else {
         time = it.time; title = it.title;
         status = paid && it.status === "tbd" ? "booked" : it.status; note = t.note || ""; keepDefault = true;
@@ -1149,44 +1171,27 @@
     var bar = renderBar(); if (bar) app.append(bar);
   }
 
-  /* ---------- 一次過執 12月23日啲數（v18） ----------
-     直接改最新資料，唔使上載 trip.json。每項都要同原本一模一樣先會郁，所以執完或者你自己改過就唔會再行。 */
-  function tidyDec23() {
+  /* ---------- 一次過救返俾影相冚咗嘅項目（v20） ----------
+     項目名要同出事嗰刻一模一樣先會郁，所以救完或者你自己改過就唔會再行。內容由 GitHub 舊紀錄抄返。 */
+  function restoreLost() {
     if (!cfg() || !cfg().token || offline || !data) return;
-    var date = "2026-12-23", src = dayOf(cur(), date);
-    if (!src) return;
-    function find(day, id, amount) { return day.items.filter(function (x) { return x.id === id && x.cost && x.cost.amount === amount && !x.cost.cat; })[0]; }
-    if (!find(src, "imxznjpx3", 3500) && !find(src, "imy0aagoj", 8440) && !find(src, "imy0aio35", 2200) && !find(src, "i8", 3250) && !movedByV17(cur())) return;
-    // v17 曾經將呢兩項搬走咗去消費；見到就搬返行程
-    function movedByV17(t) { return (t.food || []).some(function (f) { return f.id === "f-imy0aagoj" || f.id === "f-imy0aio35"; }); }
-    var d = ensureDraft(), day = dayOf(d, date), x;
-    if (!d.food) d.food = [];
-    function spend(id, time, name, cat, amount) {
-      if (d.food.some(function (f) { return f.id === id; })) return;
-      var f = { id: id, date: date, time: time, name: name, amount: amount, currency: "JPY" };
-      if (cat !== "food") f.cat = cat;
-      d.food.push(f);
+    function find(t, date, id, title) {
+      var x = dayOf(t, date);
+      return x ? x.items.filter(function (y) { return y.id === id && y.title === title; })[0] : null;
     }
-    function back(fid, item) {
-      if (!d.food.some(function (f) { return f.id === fid; })) return;
-      d.food = d.food.filter(function (f) { return f.id !== fid; });
-      if (locate(day.items, item, -1) < 0) day.items.splice(insertAt(day.items, item.time), 0, item);
+    var H = ["2026-12-23", "i7", "浅川区巷屋橋駕上輪券礼都城市"], N = ["2026-12-24", "i11", "JR宇治站去JR小倉站"];
+    function at(t, k) { return find(t, k[0], k[1], k[2]); }
+    if (!at(cur(), H) && !at(cur(), N)) return;
+    var d = ensureDraft(), x, items;
+    if ((x = at(d, H))) {
+      items = dayOf(d, H[0]).items;
+      items[items.indexOf(x)] = {"id": "i7", "time": "下午", "title": "大阪本町御堂筋佳閣酒店（洲際旗下）", "status": "booked", "note": "淡路町3-2-7。拎28吋喼用本町站升降機路線：月台升降機 → 北南改札 → 北中至北北連絡通路 → 升降機上地面，行約6分鐘，全程唔使搬梯。唔好跟酒店寫嘅本町1號／淀屋橋11號出口。", "cost": {"amount": 3430.86, "currency": "HKD", "paid": true}};
     }
-    back("f-imy0aagoj", { id: "imy0aagoj", time: "17:19", title: "UNIQLO", status: "booked", note: "買咗成$8440嘅衫", cost: { amount: 8440, currency: "JPY", paid: true } });
-    back("f-imy0aio35", { id: "imy0aio35", time: "19:10", title: "日本的士初體驗", status: "planned", note: "", cost: { amount: 2200, currency: "JPY", paid: true } });
-    if ((x = find(day, "imxznjpx3", 3500))) {
-      x.cost.amount = 3000; x.title = "勝尾寺"; x.note = "菇 ¥3,000";
-      spend("f-imxznjpx3", "12:21", "勝尾寺", "shop", 500);
+    if ((x = at(d, N))) { // 呢張 JR 飛係真嘅，另開一項留低
+      items = dayOf(d, N[0]).items;
+      var jr = clone(x); jr.id = "i11-jr";
+      items.splice(items.indexOf(x), 1, jr, {"id": "i11", "time": "15:00–15:30", "title": "Nintendo Museum 入場", "status": "booked", "note": "成人票 ¥3,300", "cost": {"amount": 3300, "currency": "JPY", "paid": true}});
     }
-    // 行程保留，同時記入消費
-    if ((x = find(day, "imy0aagoj", 8440))) x.cost.cat = "shop";
-    if ((x = find(day, "imy0aio35", 2200))) x.cost.cat = "transport";
-    if ((x = find(day, "i8", 3250))) { x.cost.paid = true; x.cost.cat = "food"; }
-    day.items.forEach(function (y) {
-      if (y.id === "i6" && /^赛尾寿名司/.test(y.note)) y.note = "入場費 ¥500";
-      if (y.id === "imxzhbp5f" && /^同城小水/.test(y.note)) y.note = "Suica 車費 ¥240";
-    });
-    d.food.sort(foodCmp);
     commit();
   }
 
@@ -1263,7 +1268,7 @@
   load(true).then(function () {
     if (!draft && data) restoreDraft(), render();
     lastToday = jstToday();
-    tidyDec23(); retrySave();
+    restoreLost(); retrySave();
     if (data && phase() === "during") setTimeout(function () { jumpTo(jstToday()); }, 60);
   });
   setupPull();
