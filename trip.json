@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-24T22:23:59.613Z",
+  "updatedAt": "2026-12-24T22:25:11.327Z",
   "route": [
     {
       "name": "大阪",
@@ -377,6 +377,19 @@
       "date": "2026-12-25",
       "title": "白川鄉、高山",
       "items": [
+        {
+          "id": "imy24qsqz",
+          "time": "07:22",
+          "title": "Sakae Station → Nagoya Station",
+          "status": "booked",
+          "note": "階罪站到名古屋站、階罪站 7:22 開車、階罪站到名古屋站、階罪站 210 日元",
+          "cost": {
+            "amount": 210,
+            "currency": "JPY",
+            "paid": true,
+            "cat": "transport"
+          }
+        },
         {
           "id": "i15",
           "time": "07:50 出發",
