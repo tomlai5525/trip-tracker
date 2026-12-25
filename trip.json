@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-25T14:22:13.631Z",
+  "updatedAt": "2026-12-25T14:34:17.224Z",
   "route": [
     {
       "name": "大阪",
@@ -323,7 +323,7 @@
         },
         {
           "id": "i12",
-          "time": "07:16",
+          "time": "19:16",
           "title": "JR 小倉 → 京都",
           "status": "booked",
           "note": "JR 小倉到京都，車費310日圓",
@@ -382,7 +382,7 @@
           "time": "07:22",
           "title": "Sakae Station → Nagoya Station",
           "status": "booked",
-          "note": "階罪站到名古屋站、階罪站 7:22 開車、階罪站到名古屋站、階罪站 210 日元",
+          "note": "",
           "cost": {
             "amount": 210,
             "currency": "JPY",
@@ -706,6 +706,15 @@
       "id": "fmy32vflj"
     },
     {
+      "id": "f-namco-1225",
+      "date": "2026-12-25",
+      "time": "",
+      "name": "namco 名古屋站前店",
+      "cat": "shop",
+      "amount": 1500,
+      "currency": "JPY"
+    },
+    {
       "date": "2026-12-25",
       "time": "13:42",
       "name": "民宿 古志山",
@@ -733,7 +742,7 @@
     {
       "date": "2026-12-25",
       "time": "20:48",
-      "name": "東海会社線 名古屋 → 未知",
+      "name": "紀念車飛（名古屋）",
       "cat": "shop",
       "amount": 180,
       "currency": "JPY",
@@ -742,7 +751,7 @@
     {
       "date": "2026-12-25",
       "time": "21:00",
-      "name": "名古屋 → 金山gigo",
+      "name": "金山 GiGO",
       "cat": "shop",
       "amount": 200,
       "currency": "JPY",
