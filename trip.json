@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-25T14:05:37.790Z",
+  "updatedAt": "2026-12-25T14:14:39.239Z",
   "route": [
     {
       "name": "大阪",
@@ -400,6 +400,19 @@
             "amount": 521.1,
             "currency": "HKD",
             "paid": true
+          }
+        },
+        {
+          "id": "imy32ntrg",
+          "time": "21:00",
+          "title": "名古屋 → 金山",
+          "status": "booked",
+          "note": "Suica 交通票，由名古屋去金山，總數 180 日圓。",
+          "cost": {
+            "amount": 180,
+            "currency": "JPY",
+            "paid": true,
+            "cat": "transport"
           }
         }
       ]
