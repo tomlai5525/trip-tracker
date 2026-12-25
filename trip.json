@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-25T14:04:21.044Z",
+  "updatedAt": "2026-12-25T14:04:29.951Z",
   "route": [
     {
       "name": "大阪",
@@ -400,19 +400,6 @@
             "amount": 521.1,
             "currency": "HKD",
             "paid": true
-          }
-        },
-        {
-          "id": "imy327956",
-          "time": "09:00",
-          "title": "名古郵駕坊駕郵輸逆白川鄉駕坊",
-          "status": "booked",
-          "note": "名古郵到白川鄉同税區分私車票。180日元",
-          "cost": {
-            "amount": 180,
-            "currency": "JPY",
-            "paid": true,
-            "cat": "transport"
           }
         }
       ]
