@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-25T14:20:27.603Z",
+  "updatedAt": "2026-12-25T14:20:34.159Z",
   "route": [
     {
       "name": "大阪",
@@ -401,19 +401,6 @@
             "currency": "HKD",
             "paid": true
           }
-        },
-        {
-          "id": "imy32vaiq",
-          "time": "",
-          "title": "名古屋市交通局 栄 → 210区間",
-          "status": "booked",
-          "note": "名古屋市交通局車票，由栄出發，大人210円。",
-          "cost": {
-            "amount": 210,
-            "currency": "JPY",
-            "paid": true,
-            "cat": "shop"
-          }
         }
       ]
     },
@@ -708,6 +695,15 @@
       "amount": 1090,
       "currency": "JPY",
       "id": "fmy1iqcah"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "",
+      "name": "名古屋市交通局 栄 → 210区間",
+      "cat": "shop",
+      "amount": 210,
+      "currency": "JPY",
+      "id": "fmy32vflj"
     },
     {
       "date": "2026-12-25",
