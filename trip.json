@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-25T14:16:21.534Z",
+  "updatedAt": "2026-12-25T14:16:54.856Z",
   "route": [
     {
       "name": "大阪",
@@ -703,6 +703,14 @@
       "amount": 1200,
       "currency": "JPY",
       "id": "fmy32c7xk"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "13:42",
+      "name": "民宿 古志山",
+      "amount": 1200,
+      "currency": "JPY",
+      "id": "fmy32qq9f"
     },
     {
       "date": "2026-12-25",
