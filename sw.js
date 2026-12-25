@@ -1,5 +1,5 @@
 /* 改咗 index.html／app.js／style.css 之後，將 VERSION 加一，朋友部機就會換新版 */
-const VERSION = "trip-v20";
+const VERSION = "trip-v23";
 const SHELL = ["./", "index.html", "app.js", "style.css", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 

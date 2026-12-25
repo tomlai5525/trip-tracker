@@ -23,7 +23,7 @@
   }
   function hasAmount(c) { return !!c && c.amount != null && !c.includedIn; }
   function isUnpaid(c) { return !!c && !c.includedIn && !c.paid; }
-  var APP_VERSION = "v20";
+  var APP_VERSION = "v23";
   var CATS = [["food", "飲食"], ["shop", "購物"], ["transport", "交通"], ["other", "其他"]];
   function catOf(f) { return f && f.cat ? f.cat : "food"; }
   function catLabel(k) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === k) return CATS[i][1]; return "飲食"; }
@@ -893,12 +893,12 @@
     return new Promise(function (res, rej) {
       var url = URL.createObjectURL(file), img = new Image();
       img.onload = function () {
-        var max = 1280, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var max = 2000, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
         w = Math.round(w * k); h = Math.round(h * k);
         var c = document.createElement("canvas"); c.width = w; c.height = h;
         c.getContext("2d").drawImage(img, 0, 0, w, h);
         URL.revokeObjectURL(url);
-        res(c.toDataURL("image/jpeg", 0.8).split(",")[1]);
+        res(c.toDataURL("image/jpeg", 0.85).split(",")[1]);
       };
       img.onerror = function () { URL.revokeObjectURL(url); rej(new Error("img")); };
       img.src = url;
@@ -948,6 +948,7 @@
       if (s === 401) flash("Worker 密碼唔啱。㩒「編輯行程」再檢查設定。");
       else if (s === 403) flash("Worker 唔接受呢個網站。Cloudflare 嘅 ALLOWED_ORIGIN 要填 " + location.origin + "。");
       else if (s === 422) flash("讀唔到張相嘅資料。影清楚啲再試，或者手動加項目。");
+      else if (s === 502 && /3036|allocation/i.test(String(err.body && err.body.status))) flash("免費讀相額度用晒，日本時間朝早 9 點重設。之前可以手動加。");
       else if (s === 502) flash("AI 暫時讀唔到（" + ((err.body && err.body.status) || "") + "）。檢查 Worker 嘅 AI binding，或者等陣再試。");
       else if (err && err.message === "img") flash(/hei[cf]/i.test((file.type || "") + " " + (file.name || ""))
         ? "呢部機嘅瀏覽器開唔到 HEIC／HEIF 相。㩒「影車飛」直接影，或者喺相機設定關咗「高效率相片」。"
@@ -1171,27 +1172,31 @@
     var bar = renderBar(); if (bar) app.append(bar);
   }
 
-  /* ---------- 一次過救返俾影相冚咗嘅項目（v20） ----------
-     項目名要同出事嗰刻一模一樣先會郁，所以救完或者你自己改過就唔會再行。內容由 GitHub 舊紀錄抄返。 */
-  function restoreLost() {
+  /* ---------- 一次過執 12月24、25日啲數（v23） ----------
+     要見到執之前嘅舊內容先會行；行完舊內容就冇咗，所以唔會再行，之後刪咗 namco 都唔會加返。 */
+  function tidyDec25() {
     if (!cfg() || !cfg().token || offline || !data) return;
-    function find(t, date, id, title) {
-      var x = dayOf(t, date);
-      return x ? x.items.filter(function (y) { return y.id === id && y.title === title; })[0] : null;
+    function parts(t) {
+      var d24 = dayOf(t, "2026-12-24"), d25 = dayOf(t, "2026-12-25"), food = t.food || [];
+      return {
+        jr: d24 && d24.items.filter(function (x) { return x.id === "i12" && x.time === "07:16"; })[0],
+        sakae: d25 && d25.items.filter(function (x) { return x.id === "imy24qsqz" && /^階罪站/.test(x.note); })[0],
+        ticket: food.filter(function (f) { return f.id === "fmy32uloc" && f.name === "東海会社線 名古屋 → 未知"; })[0],
+        gigo: food.filter(function (f) { return f.id === "fmy32q0mz" && f.name === "名古屋 → 金山gigo"; })[0]
+      };
     }
-    var H = ["2026-12-23", "i7", "浅川区巷屋橋駕上輪券礼都城市"], N = ["2026-12-24", "i11", "JR宇治站去JR小倉站"];
-    function at(t, k) { return find(t, k[0], k[1], k[2]); }
-    if (!at(cur(), H) && !at(cur(), N)) return;
-    var d = ensureDraft(), x, items;
-    if ((x = at(d, H))) {
-      items = dayOf(d, H[0]).items;
-      items[items.indexOf(x)] = {"id": "i7", "time": "下午", "title": "大阪本町御堂筋佳閣酒店（洲際旗下）", "status": "booked", "note": "淡路町3-2-7。拎28吋喼用本町站升降機路線：月台升降機 → 北南改札 → 北中至北北連絡通路 → 升降機上地面，行約6分鐘，全程唔使搬梯。唔好跟酒店寫嘅本町1號／淀屋橋11號出口。", "cost": {"amount": 3430.86, "currency": "HKD", "paid": true}};
-    }
-    if ((x = at(d, N))) { // 呢張 JR 飛係真嘅，另開一項留低
-      items = dayOf(d, N[0]).items;
-      var jr = clone(x); jr.id = "i11-jr";
-      items.splice(items.indexOf(x), 1, jr, {"id": "i11", "time": "15:00–15:30", "title": "Nintendo Museum 入場", "status": "booked", "note": "成人票 ¥3,300", "cost": {"amount": 3300, "currency": "JPY", "paid": true}});
-    }
+    var p = parts(cur());
+    if (!p.jr && !p.ticket && !p.gigo) return;
+    var d = ensureDraft();
+    if (!d.food) d.food = [];
+    p = parts(d);
+    if (p.jr) p.jr.time = "19:16";
+    if (p.sakae) p.sakae.note = "";
+    if (p.ticket) p.ticket.name = "紀念車飛（名古屋）";
+    if (p.gigo) p.gigo.name = "金山 GiGO";
+    if (!d.food.some(function (f) { return /namco/i.test(f.name) && f.amount === 1500; }))
+      d.food.push({ id: "f-namco-1225", date: "2026-12-25", time: "", name: "namco 名古屋站前店", cat: "shop", amount: 1500, currency: "JPY" });
+    d.food.sort(foodCmp);
     commit();
   }
 
@@ -1268,7 +1273,7 @@
   load(true).then(function () {
     if (!draft && data) restoreDraft(), render();
     lastToday = jstToday();
-    restoreLost(); retrySave();
+    tidyDec25(); retrySave();
     if (data && phase() === "during") setTimeout(function () { jumpTo(jstToday()); }, 60);
   });
   setupPull();
