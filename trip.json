@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-25T14:17:41.035Z",
+  "updatedAt": "2026-12-25T14:18:16.941Z",
   "route": [
     {
       "name": "大阪",
@@ -720,6 +720,14 @@
       "amount": 236,
       "currency": "JPY",
       "id": "fmy32rq0e"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "20:30",
+      "name": "鳥開総本家 エスカ店",
+      "amount": 2000,
+      "currency": "JPY",
+      "id": "fmy32shpp"
     },
     {
       "date": "2026-12-25",
