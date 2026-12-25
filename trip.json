@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-25T14:34:17.224Z",
+  "updatedAt": "2026-12-25T21:09:57.778Z",
   "route": [
     {
       "name": "大阪",
@@ -756,6 +756,15 @@
       "amount": 200,
       "currency": "JPY",
       "id": "fmy32q0mz"
+    },
+    {
+      "date": "2026-12-26",
+      "time": "06:06",
+      "name": "Suica 消費",
+      "cat": "shop",
+      "amount": 140,
+      "currency": "JPY",
+      "id": "fmy3hhwij"
     }
   ]
 }
