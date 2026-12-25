@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-25T14:18:16.941Z",
+  "updatedAt": "2026-12-25T14:19:47.017Z",
   "route": [
     {
       "name": "大阪",
@@ -400,6 +400,19 @@
             "amount": 521.1,
             "currency": "HKD",
             "paid": true
+          }
+        },
+        {
+          "id": "imy32uf7n",
+          "time": "20:48",
+          "title": "東海会社線 名古屋 → 未知",
+          "status": "booked",
+          "note": "2026年12月25日20:48由名古屋出發嘅車票，票價180日圓。",
+          "cost": {
+            "amount": 180,
+            "currency": "JPY",
+            "paid": true,
+            "cat": "shop"
           }
         }
       ]
