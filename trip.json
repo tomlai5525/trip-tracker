@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-26T15:43:25.068Z",
+  "updatedAt": "2026-12-26T15:44:55.116Z",
   "route": [
     {
       "name": "大阪",
@@ -802,6 +802,14 @@
       "amount": 3550,
       "currency": "JPY",
       "id": "fmy4l6xpl"
+    },
+    {
+      "date": "2026-12-26",
+      "time": "15:59",
+      "name": "アルプスのパン屋さん",
+      "amount": 2410,
+      "currency": "JPY",
+      "id": "fmy4lbrda"
     }
   ]
 }
