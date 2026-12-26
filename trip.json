@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-26T09:58:21.774Z",
+  "updatedAt": "2026-12-26T15:41:10.134Z",
   "route": [
     {
       "name": "大阪",
@@ -765,6 +765,14 @@
       "amount": 140,
       "currency": "JPY",
       "id": "fmy3hhwij"
+    },
+    {
+      "date": "2026-12-26",
+      "time": "13:25",
+      "name": "西穂高口駅カフェ GOKAN",
+      "amount": 3550,
+      "currency": "JPY",
+      "id": "fmy4l6xpl"
     }
   ]
 }
