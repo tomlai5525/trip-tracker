@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-25T21:09:57.778Z",
+  "updatedAt": "2026-12-26T01:22:14.375Z",
   "route": [
     {
       "name": "大阪",
@@ -424,12 +424,12 @@
           "id": "i17",
           "time": "10:40",
           "title": "高山 → 新穗高巴士",
-          "status": "planned",
+          "status": "booked",
           "note": "約1小時45分，¥2,200 單程，唔使預約，5號月台排隊上車。奧飛驒 pass ¥7,700（包來回巴士＋纜車）比分開買 ¥8,200 平 ¥500，建議當朝喺高山櫃檯買，唔好預先買。",
           "cost": {
             "amount": 7700,
             "currency": "JPY",
-            "paid": false,
+            "paid": true,
             "label": "奧飛驒 pass"
           }
         },
