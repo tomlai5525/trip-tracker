@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-26T15:44:55.116Z",
+  "updatedAt": "2026-12-26T15:45:52.670Z",
   "route": [
     {
       "name": "大阪",
@@ -810,6 +810,15 @@
       "amount": 2410,
       "currency": "JPY",
       "id": "fmy4lbrda"
+    },
+    {
+      "date": "2026-12-26",
+      "time": "16:18",
+      "name": "新穂高ロープウェイ",
+      "cat": "shop",
+      "amount": 2040,
+      "currency": "JPY",
+      "id": "fmy4lczpz"
     }
   ]
 }
