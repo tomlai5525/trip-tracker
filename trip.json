@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-26T15:42:35.725Z",
+  "updatedAt": "2026-12-26T15:43:25.068Z",
   "route": [
     {
       "name": "大阪",
@@ -400,6 +400,19 @@
             "amount": 521.1,
             "currency": "HKD",
             "paid": true
+          }
+        },
+        {
+          "id": "imy4l9tu5",
+          "time": "",
+          "title": "神田家 入館券",
+          "status": "booked",
+          "note": "白川鄉合掌造民藝館神田家嘅大人入場票，400日圓。",
+          "cost": {
+            "amount": 400,
+            "currency": "JPY",
+            "paid": true,
+            "cat": "other"
           }
         }
       ]
