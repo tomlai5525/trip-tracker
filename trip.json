@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-26T15:49:08.052Z",
+  "updatedAt": "2026-12-27T01:36:06.122Z",
   "route": [
     {
       "name": "大阪",
@@ -802,6 +802,15 @@
       "amount": 880,
       "currency": "JPY",
       "id": "fmy4l8rtj"
+    },
+    {
+      "date": "2026-12-26",
+      "time": "10:07",
+      "name": "Bellmart",
+      "cat": "shop",
+      "amount": 4400,
+      "currency": "JPY",
+      "id": "fmy56g077"
     },
     {
       "date": "2026-12-26",
