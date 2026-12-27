@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-27T15:53:31.577Z",
+  "updatedAt": "2026-12-27T15:53:55.793Z",
   "route": [
     {
       "name": "大阪",
@@ -908,6 +908,14 @@
       "amount": 2770,
       "currency": "JPY",
       "id": "fmy612ofu"
+    },
+    {
+      "date": "2026-12-27",
+      "time": "23:40",
+      "name": "FamilyMart 本町四丁目店",
+      "amount": 411,
+      "currency": "JPY",
+      "id": "fmy61377d"
     }
   ]
 }
