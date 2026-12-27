@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-27T10:08:44.160Z",
+  "updatedAt": "2026-12-27T10:09:49.666Z",
   "route": [
     {
       "name": "大阪",
@@ -876,6 +876,15 @@
       "amount": 438,
       "currency": "JPY",
       "id": "fmy5oqga2"
+    },
+    {
+      "date": "2026-12-27",
+      "time": "13:28",
+      "name": "Nike Nagoya Sakae (劣)",
+      "cat": "shop",
+      "amount": 14350,
+      "currency": "JPY",
+      "id": "fmy5osnww"
     }
   ]
 }
