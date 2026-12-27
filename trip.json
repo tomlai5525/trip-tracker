@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-27T10:43:47.262Z",
+  "updatedAt": "2026-12-27T15:53:31.577Z",
   "route": [
     {
       "name": "大阪",
@@ -900,6 +900,14 @@
       "amount": 3980,
       "currency": "JPY",
       "id": "fmy5ow5fp"
+    },
+    {
+      "date": "2026-12-27",
+      "time": "22:28",
+      "name": "スシロー 道頓堀店 有1460係菇",
+      "amount": 2770,
+      "currency": "JPY",
+      "id": "fmy612ofu"
     }
   ]
 }
