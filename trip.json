@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-27T10:08:05.984Z",
+  "updatedAt": "2026-12-27T10:08:44.160Z",
   "route": [
     {
       "name": "大阪",
@@ -468,6 +468,19 @@
           "title": "名古屋市內",
           "status": "planned",
           "note": "Donki"
+        },
+        {
+          "id": "imy5or9fn",
+          "time": "15:45",
+          "title": "リニア・鉄道館 門票",
+          "status": "booked",
+          "note": "大人門票，12月27日當日有效，總數1200日圓。",
+          "cost": {
+            "amount": 1200,
+            "currency": "JPY",
+            "paid": true,
+            "cat": "other"
+          }
         },
         {
           "id": "i21",
