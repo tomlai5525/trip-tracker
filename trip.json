@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-27T15:53:55.793Z",
+  "updatedAt": "2026-12-27T16:08:35.408Z",
   "route": [
     {
       "name": "大阪",
@@ -152,11 +152,16 @@
           "time": "12:21",
           "title": "勝尾寺",
           "status": "booked",
-          "note": "菇 ¥3,000",
+          "note": "",
           "cost": {
             "amount": 3000,
             "currency": "JPY",
-            "paid": true
+            "paid": true,
+            "cat": "shop",
+            "proxy": {
+              "amount": 3000,
+              "who": "菇"
+            }
           }
         },
         {
@@ -164,11 +169,16 @@
           "time": "13:38",
           "title": "花の茶屋",
           "status": "booked",
-          "note": "買咗嘢，總數¥3278 透明 達摩 菇",
+          "note": "買咗嘢，總數¥3278 透明 達摩",
           "cost": {
             "amount": 3278,
             "currency": "JPY",
-            "paid": true
+            "paid": true,
+            "cat": "shop",
+            "proxy": {
+              "amount": 3278,
+              "who": "菇"
+            }
           }
         },
         {
@@ -853,11 +863,15 @@
     {
       "date": "2026-12-26",
       "time": "16:18",
-      "name": "新穂高ロープウェイ （菇）",
+      "name": "新穂高ロープウェイ",
       "cat": "shop",
       "amount": 2040,
       "currency": "JPY",
-      "id": "fmy4lczpz"
+      "id": "fmy4lczpz",
+      "proxy": {
+        "amount": 2040,
+        "who": "菇"
+      }
     },
     {
       "date": "2026-12-26",
@@ -887,11 +901,15 @@
     {
       "date": "2026-12-27",
       "time": "13:28",
-      "name": "Nike Nagoya Sakae (劣)",
+      "name": "Nike Nagoya Sakae",
       "cat": "shop",
       "amount": 14350,
       "currency": "JPY",
-      "id": "fmy5osnww"
+      "id": "fmy5osnww",
+      "proxy": {
+        "amount": 14350,
+        "who": "劣"
+      }
     },
     {
       "date": "2026-12-27",
@@ -904,10 +922,14 @@
     {
       "date": "2026-12-27",
       "time": "22:28",
-      "name": "スシロー 道頓堀店 有1460係菇",
+      "name": "スシロー 道頓堀店",
       "amount": 2770,
       "currency": "JPY",
-      "id": "fmy612ofu"
+      "id": "fmy612ofu",
+      "proxy": {
+        "amount": 1460,
+        "who": "菇"
+      }
     },
     {
       "date": "2026-12-27",
