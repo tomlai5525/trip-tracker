@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-27T16:13:14.120Z",
+  "updatedAt": "2026-12-27T17:18:51.548Z",
   "route": [
     {
       "name": "大阪",
@@ -947,6 +947,15 @@
       "amount": 411,
       "currency": "JPY",
       "id": "fmy61377d"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "00:35",
+      "name": "No.1131 ガーナー大阪本町 御堂筋",
+      "cat": "other",
+      "amount": 400,
+      "currency": "JPY",
+      "id": "fmy644epk"
     }
   ]
 }
