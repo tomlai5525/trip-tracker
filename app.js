@@ -23,11 +23,15 @@
   }
   function hasAmount(c) { return !!c && c.amount != null && !c.includedIn; }
   function isUnpaid(c) { return !!c && !c.includedIn && !c.paid; }
-  var APP_VERSION = "v23";
+  var APP_VERSION = "v24";
   var CATS = [["food", "飲食"], ["shop", "購物"], ["transport", "交通"], ["other", "其他"]];
   function catOf(f) { return f && f.cat ? f.cat : "food"; }
   function catLabel(k) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === k) return CATS[i][1]; return "飲食"; }
   function isCat(k) { return CATS.some(function (c) { return c[0] === k; }); }
+  // 代購：proxy = { amount: 代購佔幾多, who: 幫邊個 }。x 係消費記錄或者 cost，貨幣同佢一樣。
+  function proxyAmt(x) { return x && x.proxy && x.amount != null ? Math.min(x.proxy.amount, x.amount) : 0; }
+  function ownAmt(x) { return x.currency === "HKD" ? (toCents(x.amount) - toCents(proxyAmt(x))) / 100 : x.amount - proxyAmt(x); }
+  function proxyLabel(x) { return "代購" + (x.proxy && x.proxy.who ? " " + x.proxy.who : ""); }
   function timeInput(value, placeholder) {
     return el("input", { type: "text", value: value || "", placeholder: placeholder || "例如 1910 或者 19:10", inputmode: "text",
       onblur: function (ev) { ev.target.value = normTime(ev.target.value); } });
@@ -57,14 +61,14 @@
       if (f.amount == null) return;
       foodN++;
       var b = byCat[catOf(f)] || (byCat[catOf(f)] = { jpy: 0, hkd: 0, n: 0 });
-      b.n++;
-      if (f.currency === "HKD") { hkdPaid += toCents(f.amount); foodHkd += toCents(f.amount); b.hkd += toCents(f.amount); }
-      else { jpyPaid += f.amount; foodJpy += f.amount; b.jpy += f.amount; }
+      if (ownAmt(f) > 0) b.n++;
+      if (f.currency === "HKD") { hkdPaid += toCents(f.amount); foodHkd += toCents(f.amount); b.hkd += toCents(ownAmt(f)); }
+      else { jpyPaid += f.amount; foodJpy += f.amount; b.jpy += ownAmt(f); }
     });
     itemRecords(d).forEach(function (o) { // 總數上面已經計咗，呢度只加落類別小計
       var f = o.f, b = byCat[f.cat] || (byCat[f.cat] = { jpy: 0, hkd: 0, n: 0 });
-      b.n++;
-      if (f.currency === "HKD") b.hkd += toCents(f.amount); else b.jpy += f.amount;
+      if (ownAmt(f) > 0) b.n++;
+      if (f.currency === "HKD") b.hkd += toCents(ownAmt(f)); else b.jpy += ownAmt(f);
     });
     var conv = null;
     if (fx && fx.rate) {
@@ -284,7 +288,9 @@
     }
     line("日圓", s.jpyUnpaid && fmtMoney(s.jpyUnpaid, "JPY"), s.jpyPaid && fmtMoney(s.jpyPaid, "JPY"));
     line("港幣", s.hkdUnpaid && fmtMoney(s.hkdUnpaid / 100, "HKD"), s.hkdPaid && fmtMoney(s.hkdPaid / 100, "HKD"));
-    CATS.forEach(function (c) { var b = s.byCat[c[0]]; if (b) detail.push("其中" + c[1] + "：" + foodTotalText(b.jpy, b.hkd) + "（" + b.n + " 次）"); });
+    CATS.forEach(function (c) { var b = s.byCat[c[0]]; if (b && b.n) detail.push("其中" + c[1] + "：" + foodTotalText(b.jpy, b.hkd) + "（" + b.n + " 次）"); });
+    var px = sumPart(foodList(d, null), proxyAmt);
+    if (px.jpy || px.hkd) detail.push("其中代購：" + foodTotalText(px.jpy, px.hkd));
     var rateLine = s.conv
       ? "按 100 日圓 = HK$" + (fx.rate * 100).toFixed(2) + " 計" + (fx.date ? "（" + md(fx.date) + " 參考匯率）" : "")
       : "攞唔到匯率，日圓同港幣分開計。";
@@ -312,7 +318,7 @@
   function itemRecords(d) {
     var out = [];
     d.days.forEach(function (x, di) { x.items.forEach(function (it, ii) {
-      if (inLedger(it.cost)) out.push({ f: { date: x.date, time: it.time, name: it.title, cat: it.cost.cat, amount: it.cost.amount, currency: it.cost.currency }, di: di, ii: ii });
+      if (inLedger(it.cost)) out.push({ f: { date: x.date, time: it.time, name: it.title, cat: it.cost.cat, amount: it.cost.amount, currency: it.cost.currency, proxy: it.cost.proxy }, di: di, ii: ii });
     }); });
     return out;
   }
@@ -328,48 +334,66 @@
     var x = slotMin(a.time), y = slotMin(b.time);
     return (x == null ? -1 : x) - (y == null ? -1 : y);
   }
-  function sumFood(list) {
+  function sumPart(list, part) {
     var j = 0, h = 0;
-    list.forEach(function (o) { if (o.f.amount == null) return; if (o.f.currency === "HKD") h += toCents(o.f.amount); else j += o.f.amount; });
+    list.forEach(function (o) { if (o.f.amount == null) return; if (o.f.currency === "HKD") h += toCents(part(o.f)); else j += part(o.f); });
     return { jpy: j, hkd: h };
   }
+  function plainTotal(t) {
+    return [t.jpy ? fmtMoney(t.jpy, "JPY") : "", t.hkd ? fmtMoney(t.hkd / 100, "HKD") : ""].filter(Boolean).join(" ＋ ") || "¥0";
+  }
+  function approxHkd(t) { return t.jpy && fx && fx.rate ? "約 " + fmtMoney((Math.round(t.jpy * fx.rate * 100) + t.hkd) / 100, "HKD") : ""; }
   function renderFoodStrip(d, date) {
     var list = foodList(d, date);
     if (!list.length && !editing) return null;
-    var tot = sumFood(list);
+    var own = sumPart(list, ownAmt), px = sumPart(list, proxyAmt), hasPx = px.jpy || px.hkd;
     return el("div", { class: "food-strip" },
       el("span", { class: "food-label" }, "消費"),
       list.map(function (o) {
         var inner = [catOf(o.f) !== "food" ? el("span", { class: "chip-cat" }, catLabel(catOf(o.f))) : null,
-          el("span", null, o.f.name), el("span", { class: "money" }, fmtMoney(o.f.amount, o.f.currency))];
+          el("span", null, o.f.name),
+          ownAmt(o.f) > 0 || !proxyAmt(o.f) ? el("span", { class: "money" }, fmtMoney(ownAmt(o.f), o.f.currency)) : null,
+          proxyAmt(o.f) ? el("span", { class: "chip-px" }, proxyLabel(o.f)) : null,
+          proxyAmt(o.f) ? el("span", { class: "money" }, fmtMoney(proxyAmt(o.f), o.f.currency)) : null];
         return editing
           ? el("button", { class: "food-chip", type: "button", onclick: function () { openRecord(o); } }, inner)
           : el("span", { class: "food-chip" }, inner);
       }),
       editing ? el("button", { class: "food-chip add", type: "button", "aria-label": "加消費", onclick: function () { openFoodDialog(-1, { date: date }); } }, "＋ 消費") : null,
-      list.length > 1 ? el("span", { class: "food-sub money" }, "小計 " + foodTotalText(tot.jpy, tot.hkd)) : null);
+      list.length > 1 ? el("span", { class: "food-sub money" }, (hasPx ? "自己 " : "小計 ") + foodTotalText(own.jpy, own.hkd) + (hasPx ? "；代購 " + plainTotal(px) : "")) : null);
   }
+  var ledgerTab = "own"; // own：自己消費；proxy：代購
   function renderFoodView(d) {
-    var all = foodList(d, null), tot = sumFood(all);
+    var every = foodList(d, null), own = sumPart(every, ownAmt), px = sumPart(every, proxyAmt);
+    var part = ledgerTab === "proxy" ? proxyAmt : ownAmt;
+    // 一張單可以一部分自己、一部分代購，兩邊都會見到，各自淨係計自己嗰份
+    var all = every.filter(function (o) { return ledgerTab === "proxy" ? proxyAmt(o.f) > 0 : ownAmt(o.f) > 0 || !proxyAmt(o.f); });
     var dates = [];
     all.forEach(function (o) { if (dates.indexOf(o.f.date) < 0) dates.push(o.f.date); });
+    function tab(key, label, t) {
+      return el("button", { class: "ledger-tab", type: "button", "aria-pressed": ledgerTab === key ? "true" : "false", onclick: function () { ledgerTab = key; render(); } },
+        el("span", { class: "spend-label" }, label), el("span", { class: "ledger-sum money" }, plainTotal(t)), el("span", { class: "spend-sub money" }, approxHkd(t) || "\u00a0"));
+    }
+    function groups(keys, keyOf, nameOf) {
+      return keys.map(function (k) {
+        var l = all.filter(function (o) { return keyOf(o) === k; });
+        return l.length ? nameOf(k) + " " + plainTotal(sumPart(l, part)) : null;
+      }).filter(Boolean).join("　");
+    }
+    var who = [];
+    if (ledgerTab === "proxy") all.forEach(function (o) { var w = o.f.proxy.who || ""; if (who.indexOf(w) < 0) who.push(w); });
     return el("div", { class: "food-view" },
       el("div", { class: "food-total" },
-        el("p", { class: "spend-label" }, "消費總數"),
-        el("p", { class: "spend-big money" }, all.length ? [tot.jpy ? fmtMoney(tot.jpy, "JPY") : "", tot.hkd ? fmtMoney(tot.hkd / 100, "HKD") : ""].filter(Boolean).join(" ＋ ") : "未有記錄"),
-        el("p", { class: "spend-sub" }, all.length
-          ? (tot.jpy && fx && fx.rate ? "約 " + fmtMoney((Math.round(tot.jpy * fx.rate * 100) + tot.hkd) / 100, "HKD") + "，" : "") + "一共 " + all.length + " 次"
-          : "影收據時揀「飲食」或者「購物」，就會記喺度。"),
-        all.length ? el("p", { class: "spend-detail cat-line" }, CATS.map(function (c) {
-          var l = all.filter(function (o) { return catOf(o.f) === c[0]; });
-          if (!l.length) return null; var t2 = sumFood(l);
-          return c[1] + " " + [t2.jpy ? fmtMoney(t2.jpy, "JPY") : "", t2.hkd ? fmtMoney(t2.hkd / 100, "HKD") : ""].filter(Boolean).join("＋");
-        }).filter(Boolean).join("　")) : null,
+        el("div", { class: "ledger-tabs", role: "group", "aria-label": "自己消費定代購" }, tab("own", "自己消費", own), tab("proxy", "代購", px)),
+        all.length ? el("p", { class: "spend-detail cat-line" }, ledgerTab === "proxy"
+          ? groups(who, function (o) { return o.f.proxy.who || ""; }, function (k) { return k || "未寫名"; })
+          : groups(CATS.map(function (c) { return c[0]; }), function (o) { return catOf(o.f); }, catLabel))
+          : el("p", { class: "spend-detail cat-line" }, ledgerTab === "proxy" ? "未有代購記錄。" : "未有記錄。"),
         el("div", { class: "ledger-actions" },
-          editing ? el("button", { class: "add-item food-add", type: "button", onclick: function () { openFoodDialog(-1, {}); } }, "＋ 加消費") : null,
+          editing ? el("button", { class: "add-item food-add", type: "button", onclick: function () { openFoodDialog(-1, ledgerTab === "proxy" ? { cat: "shop", proxy: { amount: 0, who: "" } } : {}); } }, ledgerTab === "proxy" ? "＋ 加代購" : "＋ 加消費") : null,
           canEdit() ? el("button", { class: "add-item food-add", type: "button", onclick: exportCsv }, "匯出 CSV（埋數用）") : null)),
       dates.map(function (date) {
-        var list = all.filter(function (o) { return o.f.date === date; }), t = sumFood(list);
+        var list = all.filter(function (o) { return o.f.date === date; }), t = sumPart(list, part);
         return el("section", { class: "day", id: "f-" + date },
           el("div", { class: "day-head" },
             el("h2", { class: "day-date" }, md(date)),
@@ -384,8 +408,10 @@
             }
             return el("li", attrs,
               el("span", { class: "time" }, normTime(o.f.time)),
-              el("span", { class: "food-name" }, catOf(o.f) !== "food" ? el("span", { class: "chip-cat" }, catLabel(catOf(o.f))) : null, o.f.name),
-              el("span", { class: "money food-amt" }, fmtMoney(o.f.amount, o.f.currency)));
+              el("span", { class: "food-name" }, catOf(o.f) !== "food" ? el("span", { class: "chip-cat" }, catLabel(catOf(o.f))) : null,
+                ledgerTab === "proxy" && o.f.proxy.who ? el("span", { class: "chip-px" }, o.f.proxy.who) : null, o.f.name,
+                proxyAmt(o.f) && ownAmt(o.f) > 0 ? el("small", { class: "split" }, "成張單 " + fmtMoney(o.f.amount, o.f.currency) + (ledgerTab === "proxy" ? "，自己 " + fmtMoney(ownAmt(o.f), o.f.currency) : "，代購 " + fmtMoney(proxyAmt(o.f), o.f.currency))) : null),
+              el("span", { class: "money food-amt" }, fmtMoney(part(o.f), o.f.currency)));
           })));
       }));
   }
@@ -395,14 +421,14 @@
     d.days.forEach(function (x) { x.items.forEach(function (it) {
       var c = it.cost;
       if (!c || c.includedIn || c.amount == null) return;
-      rows.push([x.date, normTime(it.time), inLedger(c) ? catLabel(c.cat) : "行程", it.title, c.amount, c.currency, c.paid ? "已俾" : "未俾", hk(c.amount, c.currency)]);
+      rows.push([x.date, normTime(it.time), inLedger(c) ? catLabel(c.cat) : "行程", it.title, c.amount, c.currency, c.paid ? "已俾" : "未俾", hk(c.amount, c.currency), ownAmt(c), proxyAmt(c) || "", (c.proxy && c.proxy.who) || ""]);
     }); });
     (d.food || []).forEach(function (f) {
       if (f.amount == null) return;
-      rows.push([f.date, normTime(f.time), catLabel(catOf(f)), f.name, f.amount, f.currency, "已俾", hk(f.amount, f.currency)]);
+      rows.push([f.date, normTime(f.time), catLabel(catOf(f)), f.name, f.amount, f.currency, "已俾", hk(f.amount, f.currency), ownAmt(f), proxyAmt(f) || "", (f.proxy && f.proxy.who) || ""]);
     });
     rows.sort(function (a, b) { return (a[0] + slotKey(a[1])).localeCompare(b[0] + slotKey(b[1])); });
-    rows.unshift(["日期", "時間", "類別", "項目", "金額", "貨幣", "已俾", "約港幣" + (fx && fx.rate ? "（100日圓=HK$" + (fx.rate * 100).toFixed(2) + "）" : "")]);
+    rows.unshift(["日期", "時間", "類別", "項目", "金額", "貨幣", "已俾", "約港幣" + (fx && fx.rate ? "（100日圓=HK$" + (fx.rate * 100).toFixed(2) + "）" : ""), "自己金額", "代購金額", "幫邊個"]);
     var csv = rows.map(function (r) { return r.map(function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\r\n");
     var blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
     var a = el("a", { href: URL.createObjectURL(blob), download: "日本之旅支出.csv" });
@@ -418,7 +444,8 @@
     return el("p", { class: "cost" },
       el("span", { class: "money cost-amt" }, c.amount == null ? "金額未知" : (c.approx ? "約 " : "") + fmtMoney(c.amount, c.currency)),
       c.label ? el("span", { class: "cost-label" }, c.label) : null,
-      el("span", { class: c.paid ? "stamp" : "unpaid" }, c.paid ? "已俾" : "未俾"));
+      el("span", { class: c.paid ? "stamp" : "unpaid" }, c.paid ? "已俾" : "未俾"),
+      proxyAmt(c) ? el("span", { class: "chip-px" }, proxyLabel(c) + (ownAmt(c) > 0 ? " " + fmtMoney(proxyAmt(c), c.currency) : "")) : null);
   }
 
   /* ---------- main ---------- */
@@ -439,13 +466,13 @@
   // 當日已俾嘅錢：行程加消費。itemRecords 已經包喺行程入面，所以只加 food[]，唔會計兩次。
   // 港幣多數係預先俾咗嘅機票酒店，所以分開寫，唔同日圓撈埋。
   function dayPaid(d, day) {
-    var jpy = 0, hkd = 0;
-    function plus(amount, cur) { if (cur === "HKD") hkd += toCents(amount); else jpy += amount; }
-    day.items.forEach(function (it) { if (hasAmount(it.cost) && it.cost.paid) plus(it.cost.amount, it.cost.currency); });
-    (d.food || []).forEach(function (f) { if (f.date === day.date && f.amount != null) plus(f.amount, f.currency); });
-    var lines = [];
-    if (jpy) lines.push("當日已俾 " + foodTotalText(jpy, 0));
-    if (hkd) lines.push((jpy ? "另外港幣 " : "當日已俾 ") + fmtMoney(hkd / 100, "HKD"));
+    var list = [];
+    day.items.forEach(function (it) { if (hasAmount(it.cost) && it.cost.paid) list.push({ f: it.cost }); });
+    (d.food || []).forEach(function (f) { if (f.date === day.date && f.amount != null) list.push({ f: f }); });
+    var own = sumPart(list, ownAmt), px = sumPart(list, proxyAmt), lines = [], label = px.jpy || px.hkd ? "當日自己 " : "當日已俾 ";
+    if (own.jpy) lines.push(label + foodTotalText(own.jpy, 0));
+    if (own.hkd) lines.push((own.jpy ? "另外港幣 " : label) + fmtMoney(own.hkd / 100, "HKD"));
+    if (px.jpy || px.hkd) lines.push("代購 " + foodTotalText(px.jpy, px.hkd));
     return lines.map(function (t) { return el("p", { class: "day-paid money" }, t); });
   }
   function renderDay(day, di) {
@@ -706,7 +733,7 @@
     var conv = canConv && it.cost.paid
       ? el("button", { class: "btn", type: "button", onclick: function () {
           dlg.close();
-          openFoodDialog(-1, { date: day.date, time: it.time, name: it.title, amount: it.cost.amount, currency: it.cost.currency, cat: it.cost.cat || "shop" },
+          openFoodDialog(-1, { date: day.date, time: it.time, name: it.title, amount: it.cost.amount, currency: it.cost.currency, cat: it.cost.cat || "shop", proxy: it.cost.proxy },
             { removeItem: [day.date, it, ii] });
         } }, "轉做消費記錄") : null;
     dlg = openDialog(el("form", { class: "dlg", onsubmit: function (ev) {
@@ -739,6 +766,27 @@
     }));
   }
   function segVal(g) { var i = g.querySelector("input:checked"); return i ? i.value : null; }
+  function proxyEditor(orig) {
+    var p = orig && orig.proxy, full = p && !(p.amount > 0 && orig.amount != null && p.amount < orig.amount);
+    var g = segGroup("proxy", [["no", "自己"], ["yes", "代購"]], p ? "yes" : "no", sync);
+    var fWho = el("input", { type: "text", value: (p && p.who) || "", placeholder: "例如 菇", "aria-label": "幫邊個買" });
+    var fPart = el("input", { type: "text", inputmode: "decimal", value: p && !full ? String(p.amount) : "", placeholder: "留空＝成張單", "aria-label": "代購佔幾多" });
+    var err = el("p", { class: "field-err", role: "alert" });
+    var row = el("div", { class: "px-row" }, el("label", null, "幫邊個", fWho), el("label", null, "代購金額", fPart));
+    function sync() { row.hidden = segVal(g) !== "yes"; }
+    sync();
+    return {
+      node: el("div", { class: "cat-box" }, el("span", null, "邊個嘅"), g, row, err),
+      // 回傳 proxy、null（自己），或者 false（填錯）
+      read: function (total, cur) {
+        err.textContent = "";
+        if (segVal(g) !== "yes") return null;
+        var raw = String(fPart.value).replace(/[,¥￥$HK\s]/g, ""), v = raw === "" ? total : Number(raw);
+        if (!(v > 0) || v > total) { err.textContent = "代購金額要大過 0，又唔可以多過成張單。"; fPart.focus(); return false; }
+        return { amount: cur === "JPY" ? Math.round(v) : Math.round(v * 100) / 100, who: fWho.value.trim() };
+      }
+    };
+  }
   // must：影相入嚟嘅一定要揀類別，手動加嘅可以揀「唔使」
   function costEditor(orig, must) {
     orig = orig || null;
@@ -755,17 +803,18 @@
     var paidBox = el("div", null, gPaid);
     var gCat = segGroup("ccat", (must ? [] : [["", "唔使"]]).concat(CATS), (orig && orig.cat) || (must ? "other" : ""));
     var catBox = el("div", { class: "cat-box" }, el("span", null, "同時記入消費"), gCat);
+    var px = proxyEditor(orig);
     var incNote = el("small", null, orig && orig.includedIn ? "費用已計喺" + orig.includedIn : "");
     var gMode = segGroup("cmode", opts, mode, sync);
     function sync() {
       var m = segVal(gMode);
-      amtBox.hidden = approxBox.hidden = m !== "amount";
+      amtBox.hidden = approxBox.hidden = px.node.hidden = m !== "amount";
       paidBox.hidden = catBox.hidden = m !== "amount" && m !== "unknown";
       incNote.hidden = m !== "inc";
     }
     sync();
     return {
-      node: el("div", { class: "field" }, "費用", gMode, amtBox, approxBox, paidBox, catBox, incNote, err),
+      node: el("div", { class: "field" }, "費用", gMode, amtBox, approxBox, paidBox, catBox, px.node, incNote, err),
       read: function () {
         var m = segVal(gMode);
         if (m === "none") return null;
@@ -778,6 +827,9 @@
           if (!(v > 0)) { err.textContent = "金額要係大過 0 嘅數字。"; fAmt.focus(); return false; }
           c.amount = c.currency === "JPY" ? Math.round(v) : Math.round(v * 100) / 100;
           if (fApprox.checked) c.approx = true;
+          var p = px.read(c.amount, c.currency);
+          if (p === false) return false;
+          if (p) { c.proxy = p; if (!c.cat) c.cat = "shop"; } // 代購一定要喺消費見到
         }
         return c;
       }
@@ -805,12 +857,13 @@
     F.cur = segGroup("fcur", [["JPY", "日圓"], ["HKD", "港幣"]], f.currency || "JPY");
     F.amt = el("input", { type: "text", inputmode: "decimal", value: f.amount != null ? String(f.amount) : "", placeholder: "例如 780" });
     F.err = el("p", { class: "field-err", role: "alert" });
+    F.px = proxyEditor(f);
     F.nodes = [
       el("label", { class: "field" }, "日子", F.day),
       el("label", { class: "field" }, "時間", F.time),
       el("div", { class: "field" }, "類別", F.cat),
       el("label", { class: "field" }, "店名", F.name),
-      el("div", { class: "field" }, "金額", el("div", { class: "cost-row" }, F.cur, F.amt), F.err)];
+      el("div", { class: "field" }, "金額", el("div", { class: "cost-row" }, F.cur, F.amt), F.err, F.px.node)];
     F.read = function () {
       var name = F.name.value.trim();
       if (!name) { F.name.focus(); return false; }
@@ -818,7 +871,11 @@
       if (!(v > 0)) { F.err.textContent = "金額要係大過 0 嘅數字。"; F.amt.focus(); return false; }
       var cur = segVal(F.cur) || "JPY";
       var cat = segVal(F.cat) || "food";
-      return { date: F.day.value, time: normTime(F.time.value), name: name, cat: cat, amount: cur === "JPY" ? Math.round(v) : Math.round(v * 100) / 100, currency: cur };
+      var rec = { date: F.day.value, time: normTime(F.time.value), name: name, cat: cat, amount: cur === "JPY" ? Math.round(v) : Math.round(v * 100) / 100, currency: cur };
+      var p = F.px.read(rec.amount, cur);
+      if (p === false) return false;
+      if (p) rec.proxy = p;
+      return rec;
     };
     return F;
   }
@@ -1091,7 +1148,8 @@
       var had = (it && it.cost) || null, inc = had && had.includedIn;
       // 讀唔到金額就保留原本費用；已計喺別項嘅預設唔再計，但金額填定，想改都得
       // 影相入嘅一定會喺消費出現，所以要有類別
-      var base = !sc ? had : Object.assign({}, sc, inc ? { includedIn: inc } : {}, had && had.label ? { label: had.label } : {});
+      var base = !sc ? had : Object.assign({}, sc, inc ? { includedIn: inc } : {}, had && had.label ? { label: had.label } : {},
+        had && had.proxy ? { proxy: { who: had.proxy.who, amount: had.proxy.amount >= had.amount ? sc.amount : had.proxy.amount } } : {});
       F.cost = costEditor(Object.assign({}, base || { includedIn: null, amount: null, paid: true, none: true },
         { cat: (had && had.cat) || (isFood ? "food" : transport ? "transport" : t.kind === "receipt" ? "shop" : "other") }), true);
       F.note = el("textarea", null); F.note.value = note;
@@ -1128,8 +1186,9 @@
       var c = F.cost.read();
       if (c === false) return;
       if (c && F.sum && F.sum.checked && c.amount != null && c.currency === F.it.cost.currency) {
-        var o = F.it.cost.amount + c.amount;
+        var whole = c.proxy && c.proxy.amount >= c.amount, o = F.it.cost.amount + c.amount;
         c.amount = c.currency === "JPY" ? Math.round(o) : Math.round(o * 100) / 100;
+        if (whole) c.proxy.amount = c.amount; // 成張單都係代購，加埋之後都一樣
       }
       var note = F.note.value.trim();
       if (F.keep && F.keep.checked) note = (F.it.note + (note ? " " + note : "")).trim();
@@ -1172,31 +1231,28 @@
     var bar = renderBar(); if (bar) app.append(bar);
   }
 
-  /* ---------- 一次過執 12月24、25日啲數（v23） ----------
-     要見到執之前嘅舊內容先會行；行完舊內容就冇咗，所以唔會再行，之後刪咗 namco 都唔會加返。 */
-  function tidyDec25() {
+  /* ---------- 一次過將已經標住「菇」、「劣」嘅幾筆分做代購（v24） ----------
+     要見到執之前嘅名或者備註先會行，行完就唔會再行。 */
+  function splitProxy() {
     if (!cfg() || !cfg().token || offline || !data) return;
-    function parts(t) {
-      var d24 = dayOf(t, "2026-12-24"), d25 = dayOf(t, "2026-12-25"), food = t.food || [];
-      return {
-        jr: d24 && d24.items.filter(function (x) { return x.id === "i12" && x.time === "07:16"; })[0],
-        sakae: d25 && d25.items.filter(function (x) { return x.id === "imy24qsqz" && /^階罪站/.test(x.note); })[0],
-        ticket: food.filter(function (f) { return f.id === "fmy32uloc" && f.name === "東海会社線 名古屋 → 未知"; })[0],
-        gigo: food.filter(function (f) { return f.id === "fmy32q0mz" && f.name === "名古屋 → 金山gigo"; })[0]
-      };
+    function todo(t) {
+      var out = [];
+      t.days.forEach(function (x) { x.items.forEach(function (it) {
+        if (it.id === "imxznjpx3" && it.note === "菇 ¥3,000" && it.cost && it.cost.amount === 3000 && !it.cost.proxy)
+          out.push(function () { it.note = ""; it.cost.cat = "shop"; it.cost.proxy = { amount: 3000, who: "菇" }; });
+        if (it.id === "imxzo6soe" && /菇$/.test(it.note) && it.cost && it.cost.amount === 3278 && !it.cost.proxy)
+          out.push(function () { it.note = it.note.replace(/\s*菇$/, ""); it.cost.cat = "shop"; it.cost.proxy = { amount: 3278, who: "菇" }; });
+      }); });
+      (t.food || []).forEach(function (f) {
+        if (f.proxy) return;
+        if (f.id === "fmy4lczpz" && /（菇）$/.test(f.name)) out.push(function () { f.name = "新穂高ロープウェイ"; f.proxy = { amount: f.amount, who: "菇" }; });
+        if (f.id === "fmy5osnww" && /\s*\(劣\)$/.test(f.name)) out.push(function () { f.name = "Nike Nagoya Sakae"; f.proxy = { amount: f.amount, who: "劣" }; });
+        if (f.id === "fmy612ofu" && /有1460係菇$/.test(f.name)) out.push(function () { f.name = "スシロー 道頓堀店"; f.proxy = { amount: 1460, who: "菇" }; });
+      });
+      return out;
     }
-    var p = parts(cur());
-    if (!p.jr && !p.ticket && !p.gigo) return;
-    var d = ensureDraft();
-    if (!d.food) d.food = [];
-    p = parts(d);
-    if (p.jr) p.jr.time = "19:16";
-    if (p.sakae) p.sakae.note = "";
-    if (p.ticket) p.ticket.name = "紀念車飛（名古屋）";
-    if (p.gigo) p.gigo.name = "金山 GiGO";
-    if (!d.food.some(function (f) { return /namco/i.test(f.name) && f.amount === 1500; }))
-      d.food.push({ id: "f-namco-1225", date: "2026-12-25", time: "", name: "namco 名古屋站前店", cat: "shop", amount: 1500, currency: "JPY" });
-    d.food.sort(foodCmp);
+    if (!todo(cur()).length) return;
+    todo(ensureDraft()).forEach(function (run) { run(); });
     commit();
   }
 
@@ -1273,7 +1329,7 @@
   load(true).then(function () {
     if (!draft && data) restoreDraft(), render();
     lastToday = jstToday();
-    tidyDec25(); retrySave();
+    splitProxy(); retrySave();
     if (data && phase() === "during") setTimeout(function () { jumpTo(jstToday()); }, 60);
   });
   setupPull();

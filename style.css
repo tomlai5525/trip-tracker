@@ -245,3 +245,17 @@ html{overscroll-behavior-y:contain}
 .cat-box{margin-top:10px}
 .cat-box>span{font-size:.85rem;color:var(--muted)}
 .day-paid{flex:0 0 100%;margin:0;font-size:.85rem;color:var(--muted)}
+/* 自己消費／代購 */
+.ledger-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ledger-tab{display:block;min-width:0;text-align:left;font:inherit;color:var(--ink);background:none;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.ledger-tab[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.ledger-tab>span{display:block}
+.ledger-sum{font-family:var(--display);font-size:1.45rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.food-total .cat-line{margin-top:10px}
+.chip-px{font-size:.7rem;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,transparent);border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:1px}
+.food-chip .chip-px,.cost .chip-px{margin-right:0}
+.split{display:block;font-weight:400;font-size:.78rem;color:var(--muted)}
+.px-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.px-row[hidden]{display:none}
+.px-row label{font-size:.85rem;color:var(--muted);min-width:0}
+.px-row input{width:100%;box-sizing:border-box;margin-top:4px}
