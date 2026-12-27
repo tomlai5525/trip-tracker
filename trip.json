@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-27T10:05:30.235Z",
+  "updatedAt": "2026-12-27T10:05:47.483Z",
   "route": [
     {
       "name": "大阪",
@@ -258,18 +258,6 @@
           "title": "大阪 → 宇治",
           "status": "planned",
           "note": "11:00 茶博物館。茶づな近京阪宇治站，行約4分鐘；大行李留大阪酒店定帶細袋未定。"
-        },
-        {
-          "id": "i33",
-          "time": "到宇治後",
-          "title": "寄存行李",
-          "status": "tbd",
-          "note": "宇治站儲物櫃未揀。",
-          "cost": {
-            "amount": null,
-            "currency": "JPY",
-            "paid": false
-          }
         },
         {
           "id": "imy0ur3p1",
