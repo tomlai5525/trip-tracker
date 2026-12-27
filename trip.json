@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-27T02:10:17.995Z",
+  "updatedAt": "2026-12-27T02:39:16.926Z",
   "route": [
     {
       "name": "大阪",
@@ -476,10 +476,10 @@
       "items": [
         {
           "id": "i20",
-          "time": "日間",
+          "time": "11:39",
           "title": "名古屋市內",
           "status": "planned",
-          "note": "玩到下晝先走。"
+          "note": "Donki"
         },
         {
           "id": "i21",
