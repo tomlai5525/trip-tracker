@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-28T16:28:45.027Z",
+  "updatedAt": "2026-12-28T16:29:57.432Z",
   "route": [
     {
       "name": "大阪",
@@ -993,6 +993,15 @@
       "amount": 22000,
       "currency": "JPY",
       "id": "fmy7hrtvf"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "21:03",
+      "name": "ユニクロ なんばCITY店",
+      "cat": "shop",
+      "amount": 6490,
+      "currency": "JPY",
+      "id": "fmy7htdrm"
     },
     {
       "date": "2026-12-28",
