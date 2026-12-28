@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-28T16:29:57.432Z",
+  "updatedAt": "2026-12-28T16:32:11.253Z",
   "route": [
     {
       "name": "大阪",
@@ -984,6 +984,14 @@
       "amount": 291,
       "currency": "JPY",
       "id": "fmy7hl3u2"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "17:48",
+      "name": "阪神百貨店 梅田本店",
+      "amount": 599,
+      "currency": "JPY",
+      "id": "fmy7hw924"
     },
     {
       "date": "2026-12-28",
