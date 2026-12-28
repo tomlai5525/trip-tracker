@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-28T16:24:34.989Z",
+  "updatedAt": "2026-12-28T16:25:26.828Z",
   "route": [
     {
       "name": "大阪",
@@ -972,6 +972,15 @@
       "amount": 2870,
       "currency": "JPY",
       "id": "fmy7hmh0d"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "23:47",
+      "name": "マツモトキヨシ 道頓堀DOTONE ZA店",
+      "cat": "shop",
+      "amount": 1760,
+      "currency": "JPY",
+      "id": "fmy7hnl01"
     },
     {
       "date": "2026-12-28",
