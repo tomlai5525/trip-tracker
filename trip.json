@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-28T16:24:09.950Z",
+  "updatedAt": "2026-12-28T16:24:34.989Z",
   "route": [
     {
       "name": "大阪",
@@ -964,6 +964,14 @@
       "amount": 291,
       "currency": "JPY",
       "id": "fmy7hl3u2"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "22:41",
+      "name": "鳥貴族 なんば店",
+      "amount": 2870,
+      "currency": "JPY",
+      "id": "fmy7hmh0d"
     },
     {
       "date": "2026-12-28",
