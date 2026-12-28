@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-28T16:25:26.828Z",
+  "updatedAt": "2026-12-28T16:27:05.425Z",
   "route": [
     {
       "name": "大阪",
@@ -956,6 +956,18 @@
       "amount": 400,
       "currency": "JPY",
       "id": "fmy644epk"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "16:06",
+      "name": "ちいかわベーカリー ポップアップショップ",
+      "amount": 2200,
+      "currency": "JPY",
+      "proxy": {
+        "amount": 2200,
+        "who": "劣"
+      },
+      "id": "fmy7hpp3c"
     },
     {
       "date": "2026-12-28",
