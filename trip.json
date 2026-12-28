@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-28T16:27:05.425Z",
+  "updatedAt": "2026-12-28T16:27:40.341Z",
   "route": [
     {
       "name": "大阪",
@@ -956,6 +956,14 @@
       "amount": 400,
       "currency": "JPY",
       "id": "fmy644epk"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "15:45",
+      "name": "ゆかり KITTE大阪店",
+      "amount": 2560,
+      "currency": "JPY",
+      "id": "fmy7hqg06"
     },
     {
       "date": "2026-12-28",
