@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-29T15:48:44.609Z",
+  "updatedAt": "2026-12-29T15:49:12.300Z",
   "route": [
     {
       "name": "大阪",
@@ -1098,6 +1098,14 @@
       "amount": 700,
       "currency": "JPY",
       "id": "fmy897hiq"
+    },
+    {
+      "date": "2026-12-29",
+      "time": "18:41",
+      "name": "SWEETS BOX 地下鉄三宮店",
+      "amount": 600,
+      "currency": "JPY",
+      "id": "fmy8vstm0"
     },
     {
       "date": "2026-12-29",
