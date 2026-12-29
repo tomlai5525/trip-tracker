@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-29T04:49:22.838Z",
+  "updatedAt": "2026-12-29T05:16:45.691Z",
   "route": [
     {
       "name": "大阪",
@@ -1077,6 +1077,14 @@
       "amount": 1000,
       "currency": "JPY",
       "id": "fmy8889w3"
+    },
+    {
+      "date": "2026-12-29",
+      "time": "14:04",
+      "name": "STARBUCKS 阪急サン広場地下通り店",
+      "amount": 700,
+      "currency": "JPY",
+      "id": "fmy897hiq"
     }
   ]
 }
