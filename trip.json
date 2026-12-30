@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-30T04:20:59.881Z",
+  "updatedAt": "2026-12-30T04:21:41.228Z",
   "route": [
     {
       "name": "大阪",
@@ -545,9 +545,9 @@
         {
           "id": "i24",
           "time": "全日",
-          "title": "未定",
-          "status": "tbd",
-          "note": "睇過有馬溫泉、神戶、京都，未決定。奈良興趣不大。"
+          "title": "神戶",
+          "status": "planned",
+          "note": "有馬溫泉、神戶"
         },
         {
           "id": "imy8ecwzy",
