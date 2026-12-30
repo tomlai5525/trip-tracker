@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-30T04:22:05.202Z",
+  "updatedAt": "2026-12-30T04:22:10.473Z",
   "route": [
     {
       "name": "大阪",
@@ -572,7 +572,7 @@
           "id": "i25",
           "time": "全日",
           "title": "京都",
-          "status": "tbd",
+          "status": "planned",
           "note": "清水寺、祇園"
         }
       ]
