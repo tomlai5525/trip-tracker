@@ -23,7 +23,7 @@
   }
   function hasAmount(c) { return !!c && c.amount != null && !c.includedIn; }
   function isUnpaid(c) { return !!c && !c.includedIn && !c.paid; }
-  var APP_VERSION = "v24";
+  var APP_VERSION = "v26";
   var CATS = [["food", "飲食"], ["shop", "購物"], ["transport", "交通"], ["other", "其他"]];
   function catOf(f) { return f && f.cat ? f.cat : "food"; }
   function catLabel(k) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === k) return CATS[i][1]; return "飲食"; }
@@ -206,12 +206,27 @@
   }
 
   /* ---------- side panel ---------- */
-  function routeIndex(d) {
+  // 路線圖直接跟每日標題走，改標題就會變；「A → B」分做兩個站，「未定」同出發前嘅日子唔顯示。
+  function stations(d) {
+    var out = [];
+    d.days.forEach(function (x) {
+      if (x.date < d.trip.startDate) return;
+      String(x.title || "").split(/\s*(?:→|➜|⇒|->)\s*/).forEach(function (n) {
+        n = n.trim().replace(/\s*(朝早|上午|中午|下午|下晝|傍晚|夜晚|晚上|全日)$/, "").replace(/^(返|去)(?=.{2})/, "").trim();
+        if (!n || n === "未定") return;
+        var last = out[out.length - 1];
+        if (last && last.name === n && last.date === x.date) return;
+        out.push({ name: n, date: x.date });
+      });
+    });
+    return out.length ? out : d.route;
+  }
+  function routeIndex(d, stops) {
     var ph = phase();
     if (ph === "before") return -1;
-    if (ph === "after") return d.route.length;
+    if (ph === "after") return stops.length;
     var t = jstToday(), idx = -1;
-    d.route.forEach(function (s, i) { if (s.date <= t) idx = i; });
+    stops.forEach(function (s, i) { if (s.date <= t) idx = i; });
     return idx;
   }
   function isStandalone() {
@@ -234,14 +249,27 @@
       el("button", { type: "button", "aria-label": "收埋提示", onclick: function () { lsSet(TIPKEY, "1"); tip.remove(); } }, "×"));
     return tip;
   }
+  function toggleEdit() {
+    if (!cfg() || !cfg().token) { openSetupDialog(); return; }
+    keepPlace(function () { editing = !editing; render(); });
+  }
+  // 開關編輯會多咗或者少咗啲掣，令版面跳位；認住而家睇緊嗰日，轉完放返喺同一個位置
+  function keepPlace(change) {
+    var mark = null, top = 0;
+    byHand = false;
+    if (window.scrollY > 200) document.querySelectorAll(".main .day").forEach(function (x) {
+      var b = x.getBoundingClientRect();
+      if (!mark && b.bottom > 90) { mark = x.id; top = b.top; }
+    });
+    change();
+    var e = mark && document.getElementById(mark);
+    if (e) window.scrollBy({ top: e.getBoundingClientRect().top - top, behavior: "instant" });
+  }
   function renderSide(d) {
     var head = el("div", { class: "trip-head" },
       el("p", { class: "trip-name" }, d.trip.title + "，" + md(d.trip.startDate) + "至" + md(d.days[d.days.length - 1].date)),
       canEdit() ? el("button", { class: "edit-toggle", type: "button", "aria-pressed": editing ? "true" : "false",
-        onclick: function () {
-          if (!cfg() || !cfg().token) { openSetupDialog(); return; }
-          editing = !editing; render();
-        } }, editing ? "完成編輯" : "編輯行程") : null);
+        onclick: toggleEdit }, editing ? "完成編輯" : "編輯行程") : null);
     heroBox = el("div", { class: "hero", "aria-live": "polite" });
     fillHero();
 
@@ -251,12 +279,13 @@
     if (offline) lines.push(el("p", { class: "status-line warn" }, "而家離線，顯示緊上次儲低嘅版本。"));
     else if (justUpdated) lines.push(el("p", { class: "status-line" }, "啱啱載入咗最新行程。"));
 
-    var ri = routeIndex(d);
-    var route = el("ol", { class: "route", "aria-label": "路線" }, d.route.map(function (s, i) {
+    var stops = stations(d), ri = routeIndex(d, stops);
+    var route = el("ol", { class: "route", "aria-label": "路線，㩒站名可以跳去嗰日" }, stops.map(function (s, i) {
       var cls = "stn" + (i < ri ? " done" : i === ri ? " current" : "");
       return el("li", { class: cls, "aria-current": i === ri ? "step" : null },
-        el("span", { class: "stn-dot", "aria-hidden": "true" }),
-        el("span", { class: "stn-label" }, el("span", { class: "stn-name" }, s.name), el("span", { class: "stn-date" }, md(s.date))));
+        el("button", { class: "stn-go", type: "button", onclick: function () { jumpTo(s.date); } },
+          el("span", { class: "stn-dot", "aria-hidden": "true" }),
+          el("span", { class: "stn-label" }, el("span", { class: "stn-name" }, s.name), el("span", { class: "stn-date" }, md(s.date)))));
     }));
     var today = jstToday();
     var index = el("ul", { class: "day-index", "aria-label": "跳去日子" }, d.days.map(function (x) {
@@ -356,8 +385,8 @@
           proxyAmt(o.f) ? el("span", { class: "chip-px" }, proxyLabel(o.f)) : null,
           proxyAmt(o.f) ? el("span", { class: "money" }, fmtMoney(proxyAmt(o.f), o.f.currency)) : null];
         return editing
-          ? el("button", { class: "food-chip", type: "button", onclick: function () { openRecord(o); } }, inner)
-          : el("span", { class: "food-chip" }, inner);
+          ? el("button", { class: "food-chip", type: "button", "data-rec": o.f.id, onclick: function () { openRecord(o); } }, inner)
+          : el("span", { class: "food-chip", "data-rec": o.f.id }, inner);
       }),
       editing ? el("button", { class: "food-chip add", type: "button", "aria-label": "加消費", onclick: function () { openFoodDialog(-1, { date: date }); } }, "＋ 消費") : null,
       list.length > 1 ? el("span", { class: "food-sub money" }, (hasPx ? "自己 " : "小計 ") + foodTotalText(own.jpy, own.hkd) + (hasPx ? "；代購 " + plainTotal(px) : "")) : null);
@@ -400,7 +429,7 @@
             el("span", { class: "day-dow" }, "（" + dow(date) + "）"),
             el("span", { class: "day-title money" }, foodTotalText(t.jpy, t.hkd))),
           el("ul", { class: "food-rows" }, list.map(function (o) {
-            var attrs = { class: "food-row" };
+            var attrs = { class: "food-row", "data-rec": o.f.id };
             if (editing) {
               attrs.tabindex = "0"; attrs.role = "button"; attrs["aria-label"] = "編輯：" + o.f.name;
               attrs.onclick = function () { openRecord(o); };
@@ -927,14 +956,48 @@
   }
 
   /* ---------- ticket reading ---------- */
+  // 揀相嘅 input 放喺 #app 外面，影相途中就算版面更新咗都唔會冇咗
+  var pickers = null;
+  function pick(which) {
+    if (!readyToScan()) return;
+    if (!pickers) {
+      pickers = {
+        cam: el("input", { type: "file", accept: "image/*", capture: "environment", hidden: true, onchange: onPick }),
+        lib: el("input", { type: "file", accept: "image/*", hidden: true, onchange: onPick })
+      };
+      document.body.append(pickers.cam, pickers.lib);
+    }
+    pickers[which].click();
+  }
+  // 貼住畫面底，淨係行程主人見到。手指向下捲（睇緊行程）就收埋，向上捲或者去到最底就返出嚟
+  var byHand = false; // 今次捲動係咪用家用手捲
+  function setupDockHide() {
+    var last = window.scrollY, moved = 0, root = document.documentElement;
+    function hand() { byHand = true; }
+    window.addEventListener("touchmove", hand, { passive: true });
+    window.addEventListener("wheel", hand, { passive: true });
+    window.addEventListener("touchstart", function () { byHand = false; }, { passive: true });
+    window.addEventListener("scroll", function () {
+      var y = Math.max(0, window.scrollY), d = y - last; last = y;
+      if (y + window.innerHeight > root.scrollHeight - 60 || y < 40) { moved = 0; root.classList.remove("dock-away"); return; }
+      if (!byHand) return; // 程式自己跳去某日，唔好收埋
+      moved = (d > 0) === (moved > 0) ? moved + d : d;
+      if (moved > 24) root.classList.add("dock-away"); else if (moved < -12) root.classList.remove("dock-away");
+    }, { passive: true });
+  }
+  function renderDock() {
+    if (!cfg() || !cfg().token) return null;
+    return el("div", { class: "dock", role: "group", "aria-label": "快捷掣" },
+      el("button", { class: "dock-main", type: "button", onclick: function () { pick("cam"); } }, "影收據"),
+      el("button", { type: "button", onclick: function () { pick("lib"); } }, "相簿"),
+      el("button", { type: "button", "aria-pressed": editing ? "true" : "false", onclick: toggleEdit }, editing ? "完成" : "編輯"));
+  }
   function renderScan() {
-    var cam = el("input", { type: "file", accept: "image/*", capture: "environment", hidden: true, onchange: onPick });
-    var lib = el("input", { type: "file", accept: "image/*", hidden: true, onchange: onPick });
     return el("div", { class: "scan" },
-      el("button", { class: "scan-btn", type: "button", onclick: function () { if (readyToScan()) cam.click(); } }, "影車飛／收據"),
-      el("button", { class: "scan-btn ghost", type: "button", onclick: function () { if (readyToScan()) lib.click(); } }, "由相簿揀"),
+      el("button", { class: "scan-btn", type: "button", onclick: function () { pick("cam"); } }, "影車飛／收據"),
+      el("button", { class: "scan-btn ghost", type: "button", onclick: function () { pick("lib"); } }, "由相簿揀"),
       el("p", { class: "scan-hint" }, "車飛、收據、價錢牌、餐牌都得。影完會自動讀出資料，配對返行程入面嘅項目，你核對完先儲存。"),
-      el("button", { class: "scan-settings", type: "button", onclick: openSetupDialog }, "連接設定"), cam, lib);
+      el("button", { class: "scan-settings", type: "button", onclick: openSetupDialog }, "連接設定"));
   }
   function readyToScan() {
     var c = cfg();
@@ -1177,8 +1240,7 @@
       ev.preventDefault();
       if (F.mode === "food") {
         var rec = F.food.read(); if (!rec) return;
-        putFood(null, -1, rec); dlg.close(); filter = "food"; commit();
-        setTimeout(function () { var e = document.getElementById("f-" + rec.date); if (e) e.scrollIntoView({ block: "start" }); }, 50);
+        putFood(null, -1, rec); dlg.close(); commit(); showRecord(rec);
         return;
       }
       var title = F.title.value.trim();
@@ -1219,7 +1281,21 @@
   }
 
   /* ---------- render ---------- */
+  // 儲存完留喺原本嗰版，捲去新加嗰筆
+  function showRecord(rec) {
+    function find() { return document.querySelector('[data-rec="' + rec.id + '"]'); }
+    if (filter === "food") ledgerTab = proxyAmt(rec) && !(ownAmt(rec) > 0) ? "proxy" : proxyAmt(rec) ? ledgerTab : "own";
+    else filter = "all";
+    render();
+    if (!find()) { filter = "food"; ledgerTab = ownAmt(rec) > 0 ? "own" : "proxy"; render(); } // 嗰日冇行程項目，就去消費頁睇
+    setTimeout(function () {
+      var e = find(); if (!e) return;
+      e.scrollIntoView({ block: "center" }); e.classList.add("just-added");
+    }, 50);
+  }
   function jumpTo(date) {
+    byHand = false;
+    document.documentElement.classList.remove("dock-away");
     var t = document.getElementById("d-" + date);
     if (!t && filter !== "all") { filter = "all"; render(); t = document.getElementById("d-" + date); } // 篩選緊就轉返「全部」先跳
     if (t) t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
@@ -1227,33 +1303,16 @@
   function render() {
     if (!data) return;
     var d = cur(), app = document.getElementById("app");
+    var old = app.querySelector(".route"), left = old ? old.scrollLeft : null;
     app.replaceChildren(el("div", { class: "shell" }, renderSide(d), renderMain(d)));
-    var bar = renderBar(); if (bar) app.append(bar);
-  }
-
-  /* ---------- 一次過將已經標住「菇」、「劣」嘅幾筆分做代購（v24） ----------
-     要見到執之前嘅名或者備註先會行，行完就唔會再行。 */
-  function splitProxy() {
-    if (!cfg() || !cfg().token || offline || !data) return;
-    function todo(t) {
-      var out = [];
-      t.days.forEach(function (x) { x.items.forEach(function (it) {
-        if (it.id === "imxznjpx3" && it.note === "菇 ¥3,000" && it.cost && it.cost.amount === 3000 && !it.cost.proxy)
-          out.push(function () { it.note = ""; it.cost.cat = "shop"; it.cost.proxy = { amount: 3000, who: "菇" }; });
-        if (it.id === "imxzo6soe" && /菇$/.test(it.note) && it.cost && it.cost.amount === 3278 && !it.cost.proxy)
-          out.push(function () { it.note = it.note.replace(/\s*菇$/, ""); it.cost.cat = "shop"; it.cost.proxy = { amount: 3278, who: "菇" }; });
-      }); });
-      (t.food || []).forEach(function (f) {
-        if (f.proxy) return;
-        if (f.id === "fmy4lczpz" && /（菇）$/.test(f.name)) out.push(function () { f.name = "新穂高ロープウェイ"; f.proxy = { amount: f.amount, who: "菇" }; });
-        if (f.id === "fmy5osnww" && /\s*\(劣\)$/.test(f.name)) out.push(function () { f.name = "Nike Nagoya Sakae"; f.proxy = { amount: f.amount, who: "劣" }; });
-        if (f.id === "fmy612ofu" && /有1460係菇$/.test(f.name)) out.push(function () { f.name = "スシロー 道頓堀店"; f.proxy = { amount: 1460, who: "菇" }; });
-      });
-      return out;
+    var dock = renderDock(), bar = renderBar();
+    app.classList.toggle("has-dock", !!dock);
+    if (dock || bar) app.append(el("div", { class: "foot" }, dock, bar));
+    // 路線圖打橫捲去而家嗰個站；之後更新就保持用家捲到嘅位置
+    var route = app.querySelector(".route"), now = route && route.querySelector(".current");
+    if (route && route.scrollWidth > route.clientWidth) {
+      route.scrollLeft = left != null ? left : now ? now.offsetLeft - route.offsetLeft - (route.clientWidth - now.offsetWidth) / 2 : 0;
     }
-    if (!todo(cur()).length) return;
-    todo(ensureDraft()).forEach(function (run) { run(); });
-    commit();
   }
 
   /* ---------- 拉落嚟更新 ---------- */
@@ -1329,10 +1388,11 @@
   load(true).then(function () {
     if (!draft && data) restoreDraft(), render();
     lastToday = jstToday();
-    splitProxy(); retrySave();
+    retrySave();
     if (data && phase() === "during") setTimeout(function () { jumpTo(jstToday()); }, 60);
   });
   setupPull();
+  setupDockHide();
   setInterval(function () { if (!document.hidden) { load(false); retrySave(); } }, POLL_MS);
   setInterval(tickHero, 30000);
   loadFx();
