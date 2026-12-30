@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-30T04:22:10.473Z",
+  "updatedAt": "2026-12-30T07:41:01.641Z",
   "route": [
     {
       "name": "大阪",
@@ -1146,6 +1146,19 @@
       "amount": 910,
       "currency": "JPY",
       "id": "fmy9hevs3"
+    },
+    {
+      "date": "2026-12-30",
+      "time": "14:35",
+      "name": "櫻士堂",
+      "cat": "shop",
+      "amount": 2440,
+      "currency": "JPY",
+      "proxy": {
+        "amount": 2440,
+        "who": "劣"
+      },
+      "id": "fmy9tsve9"
     }
   ]
 }
