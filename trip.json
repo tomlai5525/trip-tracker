@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-29T15:49:30.509Z",
+  "updatedAt": "2026-12-30T01:54:13.879Z",
   "route": [
     {
       "name": "大阪",
@@ -1138,6 +1138,14 @@
       "amount": 410,
       "currency": "JPY",
       "id": "fmy8vt7j3"
+    },
+    {
+      "date": "2026-12-30",
+      "time": "10:52",
+      "name": "DOUTOR 地下鉄淀屋橋駅店",
+      "amount": 910,
+      "currency": "JPY",
+      "id": "fmy9hevs3"
     }
   ]
 }
