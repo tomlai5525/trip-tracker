@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-30T07:43:41.079Z",
+  "updatedAt": "2026-12-31T05:33:09.431Z",
   "route": [
     {
       "name": "大阪",
@@ -529,12 +529,7 @@
           "time": "全日",
           "title": "日本係免稅 唔係免費 day",
           "status": "booked",
-          "note": "",
-          "cost": {
-            "amount": 3160,
-            "currency": "JPY",
-            "paid": false
-          }
+          "note": ""
         }
       ]
     },
