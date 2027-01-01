@@ -7,7 +7,7 @@
     "departText": "12月23日 01:50 HKT 搭 CX566 由香港出發",
     "returnText": "1月3日 21:40 返到香港"
   },
-  "updatedAt": "2026-12-31T05:33:09.431Z",
+  "updatedAt": "2027-01-01T04:33:55.251Z",
   "route": [
     {
       "name": "大阪",
@@ -1162,6 +1162,14 @@
       "amount": 880,
       "currency": "JPY",
       "id": "fmy9tw9zl"
+    },
+    {
+      "date": "2027-01-01",
+      "time": "13:28",
+      "name": "McDonald's LINKS UMEDA店",
+      "amount": 1500,
+      "currency": "JPY",
+      "id": "fmychzyg6"
     }
   ]
 }
